@@ -1,0 +1,33 @@
+import { cloudflare } from '@cloudflare/vite-plugin'
+import tailwindcss from '@tailwindcss/vite'
+import { devtools } from '@tanstack/devtools-vite'
+import { tanstackStart } from '@tanstack/react-start/plugin/vite'
+import viteReact from '@vitejs/plugin-react'
+import { defineConfig } from 'vite'
+import viteTsConfigPaths from 'vite-tsconfig-paths'
+
+import { dependencySourceMaps } from '@repo/cloudflare-config/vite'
+
+const config = defineConfig((config) => ({
+	plugins: [
+		devtools(),
+		cloudflare({ inspectorPort: 0, viteEnvironment: { name: 'ssr' } }),
+		dependencySourceMaps(),
+		viteTsConfigPaths({
+			projects: ['./tsconfig.json'],
+		}),
+		tailwindcss(),
+		tanstackStart(),
+		viteReact(),
+	],
+	build: {
+		minify: config.mode !== 'development',
+		sourcemap: true,
+	},
+	ssr: {
+		// Bundle lucide-react so only referenced icon modules are emitted.
+		noExternal: ['lucide-react'],
+	},
+}))
+
+export default config

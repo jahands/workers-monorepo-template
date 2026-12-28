@@ -1,0 +1,8 @@
+import { defineWorkerConfig } from '@repo/cloudflare-config/cf'
+
+import * as entrypoint from './src/{{ slug name }}.app.ts' with { type: 'cf-worker' }
+
+export default defineWorkerConfig(() => ({
+	name: '{{ slug name }}',
+	entrypoint,
+}))

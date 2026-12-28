@@ -1,4 +1,4 @@
-import { z } from 'zod'
+import * as z from 'zod'
 
 export type Paths = z.infer<typeof Paths>
 export const Paths = z.object({
@@ -12,15 +12,27 @@ export const Turbo = z.object({
 	paths: Paths,
 })
 
+export type WorkspaceDir = z.infer<typeof WorkspaceDir>
+export const WorkspaceDir = z.string()
+
 export type NewWorkerAnswers = z.infer<typeof NewWorkerAnswers>
 export const NewWorkerAnswers = z.object({
 	name: z.string(),
+	dir: WorkspaceDir.optional(),
+	turbo: Turbo,
+})
+
+export type NewTanstackWorkerAnswers = z.infer<typeof NewTanstackWorkerAnswers>
+export const NewTanstackWorkerAnswers = z.object({
+	name: z.string(),
+	dir: WorkspaceDir.optional(),
 	turbo: Turbo,
 })
 
 export type NewWorkflowsAnswers = z.infer<typeof NewWorkflowsAnswers>
 export const NewWorkflowsAnswers = z.object({
 	name: z.string(),
+	dir: WorkspaceDir.optional(),
 	workflowName: z.string(),
 	turbo: Turbo,
 })
@@ -28,9 +40,15 @@ export const NewWorkflowsAnswers = z.object({
 export type NewPackageAnswers = z.infer<typeof NewPackageAnswers>
 export const NewPackageAnswers = z.object({
 	name: z.string(),
+	dir: WorkspaceDir.optional(),
 	turbo: Turbo,
 	usedInWorkers: z.boolean().optional(),
 })
 
 export type Answers = z.infer<typeof Answers>
-export const Answers = z.union([NewWorkerAnswers, NewWorkflowsAnswers, NewPackageAnswers])
+export const Answers = z.union([
+	NewWorkerAnswers,
+	NewTanstackWorkerAnswers,
+	NewWorkflowsAnswers,
+	NewPackageAnswers,
+])

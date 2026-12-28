@@ -5,7 +5,7 @@ import * as z from 'zod'
 import { logger } from '@repo/hono-helpers'
 
 import type { WorkflowEvent, WorkflowStep } from 'cloudflare:workers'
-import type { Env } from '../../context'
+import type { Env } from '../../{{ slug name }}.context'
 
 export type {{ pascal workflowName }}Params = z.infer<typeof {{ pascal workflowName }}Params>
 export const {{ pascal workflowName }}Params = z.object({})

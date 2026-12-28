@@ -1,0 +1,22 @@
+import { bindings, exports } from 'cf/config'
+
+import { defineWorkerConfig } from '@repo/cloudflare-config/cf'
+
+import * as entrypoint from './src/{{ slug name }}.app.ts' with { type: 'cf-worker' }
+
+export default defineWorkerConfig(() => ({
+	name: '{{ slug name }}',
+	entrypoint,
+	env: {
+		{{ pascal workflowName }}: bindings.workflow({
+			name: '{{ pascal workflowName }}',
+			worker: '{{ slug name }}',
+			exportName: '{{ pascal workflowName }}',
+		}),
+	},
+	exports: {
+		{{ pascal workflowName }}: exports.workflow({
+			name: '{{ pascal workflowName }}',
+		}),
+	},
+}))
