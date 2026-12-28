@@ -71,6 +71,34 @@ const buildWranglerCmd = Command.make(
 	})
 ).pipe(Command.withDescription('Build a Workers project with Wrangler'))
 
+const buildCfCmd = Command.make(
+	'cf',
+	{},
+	Effect.fnUntraced(function* () {
+		yield* timed(
+			'cf build',
+			execInherit('cf', ['build'], {
+				verbose: true,
+				env: (yield* isCI) ? undefined : { FORCE_COLOR: '1' },
+			})
+		)
+	})
+).pipe(Command.withDescription('Build a Workers project with the cf CLI'))
+
+const buildViteCmd = Command.make(
+	'vite',
+	{},
+	Effect.fnUntraced(function* () {
+		yield* timed(
+			'vite build',
+			execInherit('vite', ['build'], {
+				verbose: true,
+				env: (yield* isCI) ? undefined : { FORCE_COLOR: '1' },
+			})
+		)
+	})
+).pipe(Command.withDescription('Build a project with Vite'))
+
 const buildTscCmd = Command.make(
 	'tsc',
 	{
@@ -360,6 +388,8 @@ const buildBunCmd = Command.make(
 export const buildCmd = Command.make('build').pipe(
 	Command.withDescription('Build Workers and packages'),
 	Command.withSubcommands([
+		buildCfCmd,
+		buildViteCmd,
 		buildWranglerCmd,
 		buildTscCmd,
 		buildBundleLibCmd,

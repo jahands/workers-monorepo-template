@@ -20,6 +20,18 @@ const devWranglerCmd = Command.make(
 	})
 ).pipe(Command.withDescription('Build workspace dependencies and run wrangler dev'))
 
+const devCfCmd = Command.make(
+	'cf',
+	{
+		args: forwardedArgs('extraCfArgs', 'Arguments for cf dev, after `--`'),
+	},
+	Effect.fnUntraced(function* ({ args }) {
+		yield* execInherit('bun', ['turbo', 'build'], { verbose: true })
+		yield* ensureDevVarsExists()
+		yield* execInherit('cf', ['dev', ...args], { verbose: true })
+	})
+).pipe(Command.withDescription('Build workspace dependencies and run cf dev'))
+
 export const devCmd = Command.make(
 	'dev',
 	{
@@ -52,5 +64,5 @@ export const devCmd = Command.make(
 	})
 ).pipe(
 	Command.withDescription('Run development server for Workers projects'),
-	Command.withSubcommands([devWranglerCmd])
+	Command.withSubcommands([devCfCmd, devWranglerCmd])
 )

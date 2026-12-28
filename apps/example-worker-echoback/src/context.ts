@@ -1,5 +1,4 @@
-import type { HonoApp } from '@repo/hono-helpers'
-import type { SharedHonoEnv, SharedHonoVariables } from '@repo/hono-helpers/src/types'
+import type { HonoApp, SharedHonoEnv, SharedHonoVariables } from '@repo/hono-helpers'
 
 export type Env = SharedHonoEnv & {
 	// add additional Bindings here

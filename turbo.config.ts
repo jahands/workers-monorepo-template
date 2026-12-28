@@ -23,6 +23,9 @@ export default defineConfig(async () => {
 			if (pkg.scripts?.build && exportsBuiltOutputs(pkg)) {
 				deps.push(`${pkg.name}#build`)
 			}
+			if (pkg.scripts?.['build:cf-types']) {
+				deps.push(`${pkg.name}#build:cf-types`)
+			}
 			return deps
 		})
 		.sort()
@@ -30,7 +33,7 @@ export default defineConfig(async () => {
 	// Exclude test files so editing a test doesn't invalidate builds or deploys across dependents.
 	const sourceInputs = ['$TURBO_DEFAULT$', '!**/*.{spec,test}.{ts,tsx}']
 
-	const testDependsOn = ['build', 'topo'] satisfies string[]
+	const testDependsOn = ['build', 'build:cf-types', 'topo'] satisfies string[]
 
 	return {
 		globalDependencies: ['**/.dev.vars'],
@@ -72,6 +75,19 @@ export default defineConfig(async () => {
 				cache: false,
 				dependsOn: ['build', 'topo'],
 				env: ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
+				outputs: ['dist/**', '.cloudflare/output/**'],
+				outputLogs: 'new-only',
+			},
+			'build:cf': {
+				inputs: sourceInputs,
+				dependsOn: ['build', 'topo'],
+				outputs: ['.cloudflare/output/**'],
+				outputLogs: 'new-only',
+			},
+			'build:cf-types': {
+				inputs: sourceInputs,
+				dependsOn: ['topo'],
+				outputs: ['.cloudflare/types/**'],
 				outputLogs: 'new-only',
 			},
 			'build:wrangler': {
@@ -121,11 +137,11 @@ export default defineConfig(async () => {
 				outputLogs: 'new-only',
 			},
 			'check:types': {
-				dependsOn: ['build', 'topo'],
+				dependsOn: ['build', 'build:cf-types', 'topo'],
 				outputLogs: 'new-only',
 			},
 			'check:lint': {
-				dependsOn: ['build', 'topo'],
+				dependsOn: ['build', 'build:cf-types', 'topo'],
 				outputLogs: 'new-only',
 			},
 			'check:workers-types': {
