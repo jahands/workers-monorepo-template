@@ -1,54 +1,43 @@
-import { Command } from '@commander-js/extra-typings'
+import * as Command from 'effect/cli/Command'
+import * as Flag from 'effect/cli/Flag'
+import * as Console from 'effect/Console'
+import * as Effect from 'effect/Effect'
 
-import { SHFMT_SKIPPED_EXIT_CODE } from '../proc'
+import { ansi } from '../core/ansi'
+import { ProcessExitError } from '../core/cli-error'
+import { execCapture, execInherit } from '../core/exec'
+import { SHFMT_SKIPPED_EXIT_CODE } from '../core/process'
 
-export const shfmtCmd = new Command('shfmt').description('Format shell scripts with shfmt')
-
-shfmtCmd
-	.command('fix')
-	.description('Format shell scripts with shfmt')
-	.option(
-		'--skip-if-unavailable',
-		'Only run if shfmt and ripgrep are available, otherwise skip with a warning.',
-		false
-	)
-	.action(async ({ skipIfUnavailable }) => {
-		const mode: Mode = 'write'
-
-		await checkShfmtAvailable(skipIfUnavailable, mode)
-
-		await runShfmt(mode)
-	})
-
-shfmtCmd
-	.command('check')
-	.description('Check shell scripts with shfmt')
-	.option(
-		'--skip-if-unavailable',
-		'Only run if shfmt and ripgrep are available, otherwise skip with a warning.',
-		false
-	)
-	.action(async ({ skipIfUnavailable }) => {
-		const mode: Mode = 'diff'
-
-		await checkShfmtAvailable(skipIfUnavailable, mode)
-
-		await runShfmt(mode)
-	})
+import type * as ChildProcessSpawner from 'effect/process/ChildProcessSpawner'
+import type { CommandFailedError } from '../core/cli-error'
 
 type Mode = 'write' | 'diff'
 
-async function runShfmtForGlob(globPattern: string, mode: Mode, allowEmpty: boolean) {
-	const res = await $({
-		nothrow: allowEmpty,
-		stdio: 'pipe',
-	})`rg --files-with-matches '^#!.*\\b(sh|bash|zsh|fish|dash|ksh|csh)\\b' -g ${globPattern} .`
+const shebangPattern = '^#!.*\\b(sh|bash|zsh|fish|dash|ksh|csh)\\b'
 
-	if (res.exitCode !== 0) {
+const skipIfUnavailableFlag = Flag.Boolean('skip-if-unavailable').pipe(
+	Flag.withDescription(
+		'Only run if shfmt and ripgrep are available, otherwise skip with a warning.'
+	),
+	Flag.withDefault(false)
+)
+
+const runShfmtForGlob = Effect.fnUntraced(function* (
+	glob: string,
+	mode: Mode,
+	allowEmpty: boolean
+): Effect.fn.Return<void, CommandFailedError, ChildProcessSpawner.ChildProcessSpawner> {
+	const rgRes = yield* execCapture(
+		'rg',
+		['--files-with-matches', shebangPattern, '-g', glob, '.'],
+		{ nothrow: allowEmpty }
+	)
+
+	if (rgRes.exitCode !== 0) {
 		return
 	}
 
-	const files = res.stdout
+	const files = rgRes.stdout
 		.trim()
 		.split('\n')
 		.filter((file) => file.length > 0)
@@ -56,24 +45,37 @@ async function runShfmtForGlob(globPattern: string, mode: Mode, allowEmpty: bool
 		return
 	}
 
-	await $({ stdio: 'inherit' })`shfmt --case-indent ${`--${mode}`} ${files}`
-}
+	yield* execInherit('shfmt', ['--case-indent', `--${mode}`, ...files])
+})
 
-async function runShfmt(mode: Mode) {
-	await Promise.all([runShfmtForGlob('!*.*', mode, false), runShfmtForGlob('*.sh', mode, true)])
-}
+const runShfmt = Effect.fnUntraced(function* (mode: Mode) {
+	yield* Effect.all([runShfmtForGlob('!*.*', mode, false), runShfmtForGlob('*.sh', mode, true)], {
+		concurrency: 2,
+	})
+})
 
-async function checkShfmtAvailable(skipIfUnavailable: boolean, mode: Mode): Promise<void> {
-	const [shfmtExit, rgExit] = await Promise.all([
-		which('shfmt', { nothrow: true }),
-		which('rg', { nothrow: true }),
-	])
+const checkShfmtAvailable = Effect.fnUntraced(function* (
+	skipIfUnavailable: boolean,
+	mode: Mode
+): Effect.fn.Return<
+	void,
+	ProcessExitError | CommandFailedError,
+	ChildProcessSpawner.ChildProcessSpawner
+> {
+	const [shfmtWhich, rgWhich] = yield* Effect.all(
+		[
+			execCapture('which', ['shfmt'], { nothrow: true }),
+			execCapture('which', ['rg'], { nothrow: true }),
+		],
+		{ concurrency: 2 }
+	)
 
 	const missing: string[] = []
-	if (shfmtExit === null) {
+	if (shfmtWhich.exitCode !== 0) {
 		missing.push('shfmt')
 	}
-	if (rgExit === null) {
+
+	if (rgWhich.exitCode !== 0) {
 		missing.push('rg (ripgrep)')
 	}
 
@@ -81,12 +83,37 @@ async function checkShfmtAvailable(skipIfUnavailable: boolean, mode: Mode): Prom
 		const missingStr = `${missing.join(' and ')} ${missing.length === 1 ? 'is' : 'are'} unavailable`
 
 		if (skipIfUnavailable) {
-			echo(chalk.yellow(`warning: ${missingStr}, skipping shell formatting`))
-			process.exit(SHFMT_SKIPPED_EXIT_CODE)
-		} else {
-			const action = mode === 'write' ? 'fix' : 'check'
-			echo(chalk.red(`error: ${missingStr}, unable to ${action} shell formatting`))
-			process.exit(1)
+			yield* Console.log(ansi.yellow(`warning: ${missingStr}, skipping shell formatting`))
+			return yield* new ProcessExitError({ exitCode: SHFMT_SKIPPED_EXIT_CODE })
 		}
+
+		const action = mode === 'write' ? 'fix' : 'check'
+		yield* Console.log(ansi.red(`error: ${missingStr}, unable to ${action} shell formatting`))
+		return yield* new ProcessExitError({ exitCode: 1 })
 	}
-}
+})
+
+const shfmtFixCmd = Command.make(
+	'fix',
+	{ skipIfUnavailable: skipIfUnavailableFlag },
+	Effect.fnUntraced(function* ({ skipIfUnavailable }) {
+		const mode: Mode = 'write'
+		yield* checkShfmtAvailable(skipIfUnavailable, mode)
+		yield* runShfmt(mode)
+	})
+).pipe(Command.withDescription('Format shell scripts with shfmt'))
+
+const shfmtCheckCmd = Command.make(
+	'check',
+	{ skipIfUnavailable: skipIfUnavailableFlag },
+	Effect.fnUntraced(function* ({ skipIfUnavailable }) {
+		const mode: Mode = 'diff'
+		yield* checkShfmtAvailable(skipIfUnavailable, mode)
+		yield* runShfmt(mode)
+	})
+).pipe(Command.withDescription('Check shell scripts with shfmt'))
+
+export const shfmtCmd = Command.make('shfmt').pipe(
+	Command.withDescription('Format shell scripts with shfmt'),
+	Command.withSubcommands([shfmtFixCmd, shfmtCheckCmd])
+)

@@ -1,65 +1,56 @@
-import { Command } from '@commander-js/extra-typings'
+import * as Command from 'effect/cli/Command'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
 
-import { ensureDevVarsExists } from '../dev-vars'
-import { getRepoRoot } from '../path'
+import { ensureDevVarsExists } from '../core/dev-vars'
+import { execInherit } from '../core/exec'
+import { resolveRepoRoot } from '../core/repo-paths'
+import { readPackageJson } from '../workspace/package-json'
+import { forwardedArgs } from './internal/forwarded-args'
 
-import type { Options as ZXOptions } from 'zx'
+const devWranglerCmd = Command.make(
+	'wrangler',
+	{
+		args: forwardedArgs('extraWranglerArgs', 'Arguments for wrangler dev, after `--`'),
+	},
+	Effect.fnUntraced(function* ({ args }) {
+		yield* execInherit('bun', ['turbo', 'build'], { verbose: true })
+		yield* ensureDevVarsExists()
+		yield* execInherit('wrangler', ['dev', ...args], { verbose: true })
+	})
+).pipe(Command.withDescription('Build workspace dependencies and run wrangler dev'))
 
-export const devCmd = new Command('dev')
-	.description(
-		'Run development server for Workers projects, etc. Use --runx-help to see all options.'
-	)
-	.argument(
-		'[args...]',
-		'Arguments to pass to the dev script. May need to use -- to pass options to the dev script.'
-	)
-	.allowUnknownOption()
-	// allow passing --help to the dev script
-	.helpOption('--runx-help')
-	.action(async (args) => {
+export const devCmd = Command.make(
+	'dev',
+	{
+		args: forwardedArgs('args', 'Arguments to pass to the dev script, after `--`'),
+	},
+	Effect.fnUntraced(function* ({ args }) {
+		const fs = yield* FileSystem.FileSystem
 		const cwd = process.cwd()
-		const repoRoot = getRepoRoot()
+		const repoRoot = yield* resolveRepoRoot
 		const isRepoRoot = cwd === repoRoot
 
-		const [hasDevScript, hasWranglerJsonc] = await Promise.all([
-			fs
-				.readJson('./package.json')
-				.then((packageJson) => packageJson.scripts?.dev !== undefined)
-				.catch(() => {
-					return false
-				}),
-			fs.pathExists('./wrangler.jsonc'),
-		])
+		const [hasDevScript, hasWranglerJsonc, hasCfConfig] = yield* Effect.all(
+			[
+				readPackageJson('.').pipe(
+					Effect.map((pkg) => pkg.scripts?.['dev'] !== undefined),
+					Effect.orElseSucceed(() => false)
+				),
+				fs.exists('./wrangler.jsonc').pipe(Effect.orElseSucceed(() => false)),
+				fs.exists('./cloudflare.config.ts').pipe(Effect.orElseSucceed(() => false)),
+			],
+			{ concurrency: 3 }
+		)
 
-		$.stdio = 'inherit'
-
-		if (!isRepoRoot && (hasWranglerJsonc || hasDevScript)) {
-			await $`pnpm dev ${args}`
+		if (!isRepoRoot && (hasWranglerJsonc || hasCfConfig || hasDevScript)) {
+			yield* execInherit('pnpm', ['dev', ...args])
 		} else {
-			const argsWithSeparator = args.length > 0 ? ['--', ...args] : args
-			await $`pnpm turbo dev ${argsWithSeparator}`
+			const argsWithSeparator = args.length > 0 ? ['--', ...args] : []
+			yield* execInherit('pnpm', ['turbo', 'dev', ...argsWithSeparator])
 		}
 	})
-
-/** Default zx options */
-const opts = {
-	stdio: 'inherit',
-	verbose: true,
-} satisfies Partial<ZXOptions>
-
-devCmd
-	.command('wrangler')
-	.description('Build workspace dependencies and run wrangler dev')
-	.argument(
-		'[extraWranglerArgs...]',
-		'Additional args to pass to wrangler dev. Recommend adding -- first'
-	)
-	.allowUnknownOption()
-	.action(async (args) => {
-		// build workspace dependencies first so that
-		// wrangler dev runs against up-to-date packages
-		await $(opts)`bun turbo build`
-		await ensureDevVarsExists()
-
-		await $(opts)`wrangler dev ${args}`
-	})
+).pipe(
+	Command.withDescription('Run development server for Workers projects'),
+	Command.withSubcommands([devWranglerCmd])
+)

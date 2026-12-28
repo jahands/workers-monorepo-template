@@ -18,19 +18,7 @@ interface TSModule {
 	createProgram: typeof createProgram
 }
 
-/**
- * TypeScript helpers. This is a class so that we can dynamically import the TypeScript module
- * to reduce runx start time for commands that don't use the typescript package.
- *
- * @example
- *
- * ```ts
- * const tsHelpers = await new TSHelpers().init()
- * const { ts } = tsHelpers
- * const tsConfig = tsHelpers.getTSConfig()
- * ts.createProgram(entryPoints, tsConfig).emit()
- * ```
- */
+// Dynamically imports TypeScript so runx commands that don't compile stay fast.
 export class TSHelpers {
 	#ts: TSModule | undefined
 	public get ts(): TSModule {

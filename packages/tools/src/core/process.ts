@@ -1,3 +1,5 @@
+import { ansi } from './ansi'
+
 export function getOutcome({
 	exitCode,
 	skippedCode,
@@ -6,11 +8,11 @@ export function getOutcome({
 	skippedCode?: number
 }) {
 	if (exitCode === 0) {
-		return chalk.green('Success!')
+		return ansi.green('Success!')
 	} else if (exitCode === skippedCode) {
-		return chalk.yellow('Skipped')
+		return ansi.yellow('Skipped')
 	} else {
-		return chalk.red(`Failed with code: ${exitCode}`)
+		return ansi.red(`Failed with code: ${exitCode}`)
 	}
 }
 
