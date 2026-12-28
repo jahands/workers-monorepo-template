@@ -25,6 +25,9 @@ node_modules
 # Testing
 coverage
 
+# Caches
+.cache
+
 # Turbo
 .turbo
 

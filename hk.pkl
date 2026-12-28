@@ -18,6 +18,14 @@ local formatters = new Mapping<String, Step> {
 }
 
 hooks {
+  ["pre-commit"] {
+    steps {
+      ["changeset-titles"] {
+        glob = ".changeset/*.md"
+        check = "bun runx check changesets --staged"
+      }
+    }
+  }
   ["fix"] {
     fix = true
     steps = formatters

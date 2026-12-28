@@ -24,6 +24,11 @@ install:
   pnpm install
   if command -v hk >/dev/null 2>&1; then hk install --mise; fi
 
+# Fast worktree setup (clones node_modules from a matching sibling worktree when possible)
+[group('1. dev')]
+setup-worktree:
+  bun packages/tools/scripts/setup-worktree.ts
+
 # Check for issues with deps, lint, types, format, etc.
 [group('1. dev')]
 [positional-arguments]
@@ -49,7 +54,7 @@ lint *args:
 [positional-arguments]
 [no-cd]
 test *args:
-  bun vitest "$@"
+  bun turbo test "$@"
 
 [group('1. dev')]
 [positional-arguments]
