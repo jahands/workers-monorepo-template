@@ -12,7 +12,7 @@
 	"scripts": {
 		"check:lint": "run-oxlint",
 		"check:types": "run-tsc",
-		"test": "run-vitest"
+		"test": "runx test --"
 	},
 	"dependencies": {
 		"@oxlint/plugins": "1.99.0",

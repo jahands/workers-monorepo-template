@@ -11,7 +11,7 @@
 	"scripts": {
 		"check:lint": "run-oxlint",
 		"check:types": "run-tsc",
-		"test": "run-vitest"
+		"test": "runx test --"
 	},
 	"dependencies": {
 		"effect": "4.2.2",

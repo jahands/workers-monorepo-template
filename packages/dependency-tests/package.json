@@ -1,0 +1,26 @@
+{
+	"name": "@repo/dependency-tests",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"scripts": {
+		"check:lint": "run-oxlint",
+		"check:types": "run-tsc",
+		"test": "runx test --"
+	},
+	"dependencies": {
+		"hono": "4.12.9",
+		"zod": "4.6.7"
+	},
+	"devDependencies": {
+		"@cloudflare/test-server": "0.3.2",
+		"@cloudflare/vitest-plugin": "1.13.2",
+		"@cloudflare/workers-types": "5.20261223.1",
+		"@repo/test-helpers": "workspace:*",
+		"@repo/tools": "workspace:*",
+		"@repo/typescript-config": "workspace:*",
+		"vite": "8.4.2",
+		"vitest": "4.1.11"
+	}
+}

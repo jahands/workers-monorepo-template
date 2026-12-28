@@ -8,7 +8,7 @@
 	"scripts": {
 		"check:lint": "run-oxlint",
 		"check:types": "run-tsc",
-		"test": "run-vitest"
+		"test": "runx test --"
 	},
 	"dependencies": {
 		"@hono/standard-validator": "0.2.2",

@@ -11,7 +11,7 @@
 		"check:types": "run-tsc",
 		"deploy": "runx deploy cf",
 		"dev": "runx dev cf --",
-		"test": "run-vitest"
+		"test": "runx test --"
 	},
 	"dependencies": {
 		"@repo/hono-helpers": "workspace:*",
@@ -19,6 +19,7 @@
 		"workers-tagged-logger": "1.0.0"
 	},
 	"devDependencies": {
+		"@cloudflare/test-server": "0.3.2",
 		"@cloudflare/vite-plugin": "2.2.3",
 		"@cloudflare/vitest-plugin": "1.13.2",
 		"@repo/cloudflare-config": "workspace:*",

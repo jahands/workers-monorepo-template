@@ -125,6 +125,11 @@ const lazyCommands: readonly LazyCommandEntry[] = [
 		load: async () => (await import('../cmd/run.cmd')).runCmd,
 	}),
 	lazyCommand({
+		name: 'test',
+		description: 'Run Vitest and test-server test suites for the current package',
+		load: async () => (await import('../cmd/test.cmd')).testCmd,
+	}),
+	lazyCommand({
 		name: 'update',
 		description: 'Update things in the repo',
 		load: async () => (await import('../cmd/update.cmd')).updateCmd,
