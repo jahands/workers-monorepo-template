@@ -2,8 +2,8 @@
 	"name": "@repo/hono-helpers",
 	"version": "0.1.4",
 	"private": true,
-	"sideEffects": false,
 	"type": "module",
+	"sideEffects": false,
 	"main": "src/index.ts",
 	"scripts": {
 		"check:lint": "run-oxlint",
@@ -15,7 +15,7 @@
 		"hono": "4.12.9",
 		"http-codex": "0.6.6",
 		"workers-tagged-logger": "1.0.0",
-		"zod": "4.3.6"
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@cloudflare/vitest-pool-workers": "0.16.18",
@@ -23,6 +23,6 @@
 		"@repo/tools": "workspace:*",
 		"@repo/typescript-config": "workspace:*",
 		"vite": "7.3.5",
-		"vitest": "4.1.5"
+		"vitest": "4.1.11"
 	}
 }

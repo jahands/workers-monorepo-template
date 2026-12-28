@@ -1,12 +1,21 @@
-#!/bin/sh
-set -eu
+#!/bin/bash
+set -euo pipefail
 
-# TODO: migrate back to tsc once typescript 7.0 comes out
-# (which will be based on tsgo)
+# pnpm may chain symlinks to this binary; walk them all so the compiler path below
+# is anchored to @repo/tools rather than the package that invoked it.
+script_path="${BASH_SOURCE[0]}"
+while [[ -L "$script_path" ]]; do
+	link_dir="$(cd -P -- "$(dirname -- "$script_path")" && pwd)"
+	script_path="$(readlink "$script_path")"
+	if [[ "$script_path" != /* ]]; then
+		script_path="$link_dir/$script_path"
+	fi
+done
 
-# Set DISABLE_TSGO to fall back to tsc (useful if tsgo misbehaves)
-if [ -n "${DISABLE_TSGO:-}" ]; then
-	exec tsc --noEmit -p tsconfig.json
+script_dir="$(cd -P -- "$(dirname -- "$script_path")" && pwd)"
+
+if [[ -n "${DISABLE_TSGO:-}" ]]; then
+	exec tsc --noEmit -p "${1:-tsconfig.json}"
 else
-	exec tsgo --noEmit -p tsconfig.json
+	exec "$script_dir/../node_modules/.bin/tsgo" --noEmit -p "${1:-tsconfig.json}"
 fi

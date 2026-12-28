@@ -122,7 +122,6 @@ export default defineConfig(async () => {
 			},
 			'//#check:format': {
 				dependsOn: [],
-				outputs: ['node_modules/.cache/.prettier/.prettier-cache'],
 				outputLogs: 'new-only',
 			},
 			'fix:workers-types': {
@@ -132,7 +131,6 @@ export default defineConfig(async () => {
 			},
 			'fix:format': {
 				dependsOn: ['topo'],
-				outputs: ['node_modules/.cache/.prettier/.prettier-cache'],
 				outputLogs: 'new-only',
 			},
 			'//#build': {

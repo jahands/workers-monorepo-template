@@ -1,5 +1,5 @@
 {
-	"$schema": "https://v2-10-1.turborepo.dev/schema.json",
+	"$schema": "https://v2-11-17.turborepo.dev/schema.json",
 	"globalDependencies": ["**/.dev.vars"],
 	"globalEnv": ["CI", "GITHUB_ACTIONS", "VITEST"],
 	"globalPassThroughEnv": ["WRANGLER_LOG", "FORCE_COLOR"],
@@ -90,8 +90,7 @@
 		},
 		"//#check:format": {
 			"dependsOn": [],
-			"outputLogs": "new-only",
-			"outputs": ["node_modules/.cache/.prettier/.prettier-cache"]
+			"outputLogs": "new-only"
 		},
 		"fix:workers-types": {
 			"dependsOn": ["topo"],
@@ -100,8 +99,7 @@
 		},
 		"fix:format": {
 			"dependsOn": ["topo"],
-			"outputLogs": "new-only",
-			"outputs": ["node_modules/.cache/.prettier/.prettier-cache"]
+			"outputLogs": "new-only"
 		},
 		"//#build": {
 			"dependsOn": ["^build"],

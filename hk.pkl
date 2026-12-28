@@ -1,0 +1,28 @@
+amends "package://github.com/jdx/hk/releases/download/v2.12.0/hk@2.12.0#/Config.pkl"
+
+local formatters = new Mapping<String, Step> {
+  ["oxfmt"] {
+    batch = true
+    check = "node_modules/.bin/oxfmt --check --no-error-on-unmatched-pattern {{files}}"
+    fix = "node_modules/.bin/oxfmt --no-error-on-unmatched-pattern {{files}}"
+  }
+  ["shfmt"] {
+    match_any = List(
+      new FileSelector { glob = List("**/*.sh", "**/*.bash", "**/*.zsh") },
+      new FileSelector { types = List("sh", "bash", "zsh") },
+    )
+    batch = true
+    check = "shfmt --case-indent --diff {{files}}"
+    fix = "shfmt --case-indent --write {{files}}"
+  }
+}
+
+hooks {
+  ["fix"] {
+    fix = true
+    steps = formatters
+  }
+  ["check"] {
+    steps = formatters
+  }
+}

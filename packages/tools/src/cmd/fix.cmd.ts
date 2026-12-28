@@ -2,7 +2,7 @@ import { Command } from '@commander-js/extra-typings'
 import Table from 'cli-table3'
 
 import { getRepoRoot } from '../path'
-import { getOutcome, PRETTIER_CACHE_LOCATION, SHFMT_SKIPPED_EXIT_CODE } from '../proc'
+import { getOutcome, SHFMT_SKIPPED_EXIT_CODE } from '../proc'
 
 export const fixCmd = new Command('fix')
 	.description('Fix deps/lint/format issues. If no options are provided, all fixes are run.')
@@ -10,7 +10,7 @@ export const fixCmd = new Command('fix')
 	.option('-r, --root', 'Run fixes from root of repo. Defaults to cwd', false)
 	.option('-d, --deps', 'Fix dependency versions with syncpack')
 	.option('-l, --lint', 'Fix oxlint issues')
-	.option('-f, --format', 'Format code with prettier')
+	.option('-f, --format', 'Format code with oxfmt')
 	.option(
 		'-w, --workers-types',
 		'Generate Workers runtime types (worker-configuration.d.ts) via wrangler types'
@@ -38,15 +38,7 @@ export const fixCmd = new Command('fix')
 			deps: ['run-fix-deps'],
 			lint: ['run-oxlint', '--fix'],
 			workersTypes: ['turbo', 'fix:workers-types'],
-			format: [
-				'prettier',
-				'.',
-				'--cache',
-				'--cache-location',
-				PRETTIER_CACHE_LOCATION,
-				'--write',
-				'--log-level=warn',
-			],
+			format: ['runx', 'oxfmt', 'format'],
 			formatShell: ['runx', 'shfmt', 'fix', '--skip-if-unavailable'],
 		} as const satisfies { [key: string]: string[] }
 
@@ -113,9 +105,9 @@ export const fixCmd = new Command('fix')
 		}
 
 		if (format) {
-			echo(chalk.dim('formatting with prettier (and shfmt if available)...'))
+			echo(chalk.dim('formatting with oxfmt (and shfmt if available)...'))
 
-			const [prettierProc, shfmtProc] = await Promise.all([
+			const [oxfmtProc, shfmtProc] = await Promise.all([
 				$({
 					cwd: repoRoot, // Must be run from root
 				})`${fixes.format}`,
@@ -129,7 +121,7 @@ export const fixCmd = new Command('fix')
 				[
 					'format',
 					fixes.format.join(' '),
-					getAndCheckOutcome({ exitCode: prettierProc.exitCode }),
+					getAndCheckOutcome({ exitCode: oxfmtProc.exitCode }),
 					'Root',
 				] satisfies TableRow,
 				[

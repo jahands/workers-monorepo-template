@@ -1,0 +1,13 @@
+#!/bin/bash
+set -euo pipefail
+
+repo_root=$(git rev-parse --show-toplevel)
+cd "$repo_root"
+
+syncpack update --interactive
+
+# Run fix if there are any changes
+if git status --porcelain | grep -F 'package.json' >/dev/null; then
+	pnpm install
+	runx fix -df
+fi

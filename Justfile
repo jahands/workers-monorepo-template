@@ -21,7 +21,8 @@ alias i := install
 # Install dependencies
 [group('1. dev')]
 install:
-  pnpm install --child-concurrency=10
+  pnpm install
+  if command -v hk >/dev/null 2>&1; then hk install --mise; fi
 
 # Check for issues with deps, lint, types, format, etc.
 [group('1. dev')]

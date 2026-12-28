@@ -38,17 +38,29 @@ shfmtCmd
 
 type Mode = 'write' | 'diff'
 
+async function runShfmtForGlob(globPattern: string, mode: Mode, allowEmpty: boolean) {
+	const res = await $({
+		nothrow: allowEmpty,
+		stdio: 'pipe',
+	})`rg --files-with-matches '^#!.*\\b(sh|bash|zsh|fish|dash|ksh|csh)\\b' -g ${globPattern} .`
+
+	if (res.exitCode !== 0) {
+		return
+	}
+
+	const files = res.stdout
+		.trim()
+		.split('\n')
+		.filter((file) => file.length > 0)
+	if (files.length === 0) {
+		return
+	}
+
+	await $({ stdio: 'inherit' })`shfmt --case-indent ${`--${mode}`} ${files}`
+}
+
 async function runShfmt(mode: Mode) {
-	await Promise.all([
-		$`rg --files-with-matches '^#!.*\\b(sh|bash|zsh|fish|dash|ksh|csh)\\b' -g '!*.*' .`
-			.pipe($`xargs shfmt --case-indent ${`--${mode}`}`)
-			.pipe(process.stderr),
-		$({
-			nothrow: true, // may not be any .sh files
-		})`rg --files-with-matches '^#!.*\\b(sh|bash|zsh|fish|dash|ksh|csh)\\b' -g '*.sh' .`
-			.pipe($`xargs shfmt --case-indent ${`--${mode}`}`)
-			.pipe(process.stderr),
-	])
+	await Promise.all([runShfmtForGlob('!*.*', mode, false), runShfmtForGlob('*.sh', mode, true)])
 }
 
 async function checkShfmtAvailable(skipIfUnavailable: boolean, mode: Mode): Promise<void> {
