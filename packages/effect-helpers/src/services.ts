@@ -1,4 +1,8 @@
-import { Config, Context, Effect, Layer } from 'effect'
+import { Config, Context, Effect, Layer, Schema } from 'effect'
+
+import { AEWriter, hasWorkersMetrics } from '@repo/metrics'
+
+import type { AEMetric } from '@repo/metrics'
 
 const environments = ['VITEST', 'development', 'production', 'preview'] as const
 
@@ -40,4 +44,40 @@ export class WorkerConfig extends Context.Service<
 			return WorkerConfig.of({ name, environment, release })
 		})
 	)
+}
+
+class WorkersMetricWriteError extends Schema.TaggedError<WorkersMetricWriteError>(
+	'@repo/effect-helpers/WorkersMetricWriteError'
+)('WorkersMetricWriteError', { index: Schema.String, cause: Schema.Defect() }) {
+	override get message(): string {
+		return `writing Workers metric ${this.index} failed`
+	}
+}
+
+export class WorkersMetrics extends Context.Service<
+	WorkersMetrics,
+	{ readonly write: (metric: AEMetric) => Effect.Effect<void> }
+>()('@repo/effect-helpers/services/WorkersMetrics') {
+	static make(env: unknown): WorkersMetrics['Service'] {
+		if (!hasWorkersMetrics(env)) {
+			return WorkersMetrics.of({ write: () => Effect.void })
+		}
+
+		const writer = new AEWriter(env)
+		return WorkersMetrics.of({
+			write: (metric) =>
+				Effect.try({
+					try: () => writer.writeMetric(metric),
+					catch: (cause) => new WorkersMetricWriteError({ index: metric.index, cause }),
+				}).pipe(
+					Effect.catch((err) =>
+						Effect.logWarning('writing a Workers metric failed', { index: metric.index, err })
+					)
+				),
+		})
+	}
+
+	static layerFromEnv(env: unknown) {
+		return Layer.sync(WorkersMetrics, () => WorkersMetrics.make(env))
+	}
 }

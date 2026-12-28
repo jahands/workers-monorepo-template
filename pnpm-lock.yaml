@@ -362,6 +362,9 @@ importers:
 
   packages/effect-helpers:
     dependencies:
+      '@repo/metrics':
+        specifier: workspace:*
+        version: link:../metrics
       effect:
         specifier: 4.2.2
         version: 4.2.2
@@ -390,6 +393,9 @@ importers:
       '@hono/standard-validator':
         specifier: 0.2.2
         version: 0.2.2(@standard-schema/spec@1.1.0)(hono@4.12.9)
+      '@repo/metrics':
+        specifier: workspace:*
+        version: link:../metrics
       hono:
         specifier: 4.12.9
         version: 4.12.9
@@ -418,6 +424,25 @@ importers:
       vitest:
         specifier: 4.1.11
         version: 4.1.11(@types/node@25.6.0)(@vitest/ui@4.1.11)(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.2))(vite@8.4.2(@types/node@25.6.0)(esbuild@0.28.2)(yaml@2.8.3))
+
+  packages/metrics:
+    dependencies:
+      workers-tagged-logger:
+        specifier: 1.0.0
+        version: 1.0.0
+    devDependencies:
+      '@cloudflare/workers-types':
+        specifier: 5.20261223.1
+        version: 5.20261223.1
+      '@repo/tools':
+        specifier: workspace:*
+        version: link:../tools
+      '@repo/typescript-config':
+        specifier: workspace:*
+        version: link:../typescript-config
+      vitest:
+        specifier: 4.1.11
+        version: 4.1.11(@types/node@25.6.0)(@vitest/ui@4.1.11)(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.2))(vite@8.4.2(@types/node@25.6.0)(esbuild@0.28.2)(yaml@2.9.1))
 
   packages/oxlint-config:
     dependencies:

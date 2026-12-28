@@ -1,5 +1,7 @@
 import * as z from 'zod'
 
+import type { AEWriter } from '@repo/metrics'
+
 export type WorkersEnvironment = z.infer<typeof WorkersEnvironment>
 export const WorkersEnvironment = z.enum(['VITEST', 'development', 'production', 'preview'])
 
@@ -12,9 +14,11 @@ export type SharedHonoEnv = {
 	ENVIRONMENT: WorkersEnvironment
 	RELEASE: string
 	CF_VERSION_METADATA?: WorkerVersionMetadata
+	WORKERS_METRICS?: AnalyticsEngineDataset
 }
 export type SharedHonoVariables = {
-	// Shared per-request variables across Workers
+	metrics?: AEWriter
+	requestStartTime?: number
 }
 
 export interface HonoApp {

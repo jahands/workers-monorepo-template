@@ -57,6 +57,13 @@ describe('defineWorkerConfig', () => {
 			value: 'production',
 		})
 	})
+
+	it('binds WORKERS_METRICS analytics engine dataset by default', () => {
+		expect(config({ isPreview: false } as ConfigContext).worker.env.WORKERS_METRICS).toStrictEqual({
+			type: 'analytics-engine-dataset',
+			name: 'WORKERS_METRICS',
+		})
+	})
 })
 
 describe('defineWorkerConfig production secrets', () => {

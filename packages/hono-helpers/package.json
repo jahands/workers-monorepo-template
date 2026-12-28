@@ -12,6 +12,7 @@
 	},
 	"dependencies": {
 		"@hono/standard-validator": "0.2.2",
+		"@repo/metrics": "workspace:*",
 		"hono": "4.12.9",
 		"http-codex": "0.6.6",
 		"workers-tagged-logger": "1.0.0",

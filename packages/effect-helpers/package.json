@@ -14,6 +14,7 @@
 		"test": "runx test --"
 	},
 	"dependencies": {
+		"@repo/metrics": "workspace:*",
 		"effect": "4.2.2",
 		"ulidx": "2.4.1"
 	},
