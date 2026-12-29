@@ -1,0 +1,25 @@
+{
+	"name": "@repo/metrics",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"exports": {
+		".": "./src/metrics.pkg.ts",
+		"./metrics": "./src/global.metrics.ts"
+	},
+	"scripts": {
+		"check:lint": "run-oxlint",
+		"check:types": "run-tsc",
+		"test": "runx test --"
+	},
+	"dependencies": {
+		"workers-tagged-logger": "1.0.0"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "5.20261223.1",
+		"@repo/tools": "workspace:*",
+		"@repo/typescript-config": "workspace:*",
+		"vitest": "4.1.11"
+	}
+}

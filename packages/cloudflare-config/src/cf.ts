@@ -21,6 +21,7 @@ function defaultEnv(ctx: ConfigContext, name: string) {
 		),
 		RELEASE: bindings.text(process.env.RELEASE ?? 'unknown'),
 		CF_VERSION_METADATA: bindings.versionMetadata(),
+		WORKERS_METRICS: bindings.analyticsEngineDataset({ name: 'WORKERS_METRICS' }),
 	} satisfies WorkerConfig['env']
 }
 

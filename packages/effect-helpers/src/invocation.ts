@@ -14,7 +14,7 @@ import {
 } from 'effect'
 import { ulid } from 'ulidx'
 
-import { WorkerConfig } from './services'
+import { WorkerConfig, WorkersMetrics } from './services'
 
 import type { LogLevel, Tracer } from 'effect'
 
@@ -44,7 +44,7 @@ export interface LoggingOptions {
 }
 
 export const workersRuntime = () => {
-	const layer = WorkerConfig.layer.pipe(
+	const layer = Layer.mergeAll(WorkerConfig.layer, WorkersMetrics.layerFromEnv(env)).pipe(
 		Layer.provideMerge(ConfigProvider.layer(ConfigProvider.fromUnknown(env)))
 	)
 
@@ -71,7 +71,7 @@ export interface HandlerOptions {
 	readonly memoMap?: Layer.MemoMap
 }
 
-export type InvocationServices = Invocation | WorkerConfig | Scope.Scope
+export type InvocationServices = Invocation | WorkerConfig | WorkersMetrics | Scope.Scope
 
 export interface InvocationInfo<Extra> {
 	readonly handler: InvocationHandlerKind

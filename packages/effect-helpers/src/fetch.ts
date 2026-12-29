@@ -1,6 +1,7 @@
 import {
 	Cause,
 	Context,
+	Duration,
 	Effect,
 	ErrorReporter,
 	Exit,
@@ -21,8 +22,10 @@ import {
 } from 'effect/http'
 import { ulid } from 'ulidx'
 
+import { RequestMetric } from '@repo/metrics/metrics'
+
 import { Invocation, runWithEnv } from './invocation'
-import { WorkerExecutionContext, WorkerRequest } from './services'
+import { WorkerExecutionContext, WorkerRequest, WorkersMetrics } from './services'
 
 import type { HandlerOptions, LoggingOptions, workersRuntime } from './invocation'
 import type { WorkerConfig } from './services'
@@ -200,10 +203,27 @@ const workersRequest = (_options: LoggingOptions) =>
 
 		yield* Effect.annotateCurrentSpan('invocationId', invocationId)
 
-		const exit = yield* Effect.exit(app)
+		const patterns = yield* RoutePatterns
+		const matched =
+			patterns.find(request.method, request.url) ??
+			(request.method === 'HEAD' ? patterns.find('GET', request.url) : undefined)
+		const route = matched?.handler ?? '*'
+
+		const metrics = yield* WorkersMetrics
+		const [duration, exit] = yield* app.pipe(Effect.exit, Effect.timed)
 		const sent = Option.getOrElse(outcome.sent, () => HttpServerError.exitResponse(exit))
 		outcome.unhandled = unhandledCause(exit)
 		outcome.recorded.resolve()
+
+		yield* metrics.write(
+			new RequestMetric({
+				route,
+				path,
+				method: request.method,
+				status: sent.status,
+				durationMs: Math.round(Duration.toMillis(duration)),
+			})
+		)
 
 		if (Exit.isSuccess(exit)) {
 			return sent
@@ -274,7 +294,12 @@ export const jsonErrors = HttpRouter.middleware(
 	{ global: true }
 )
 
-type RequestServices = WorkerExecutionContext | WorkerRequest | Invocation | WorkerConfig
+type RequestServices =
+	| WorkerExecutionContext
+	| WorkerRequest
+	| Invocation
+	| WorkerConfig
+	| WorkersMetrics
 
 export interface FetchOptions extends HandlerOptions {
 	readonly routerConfig?: Partial<FindMyWay.RouterConfig>

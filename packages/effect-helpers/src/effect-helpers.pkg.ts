@@ -9,6 +9,7 @@ export {
 	WorkerEnv,
 	WorkerExecutionContext,
 	WorkerRequest,
+	WorkersMetrics,
 } from './services'
 export { makeWorker } from './worker'
 export { EffectWorkflow, WorkflowStepAttempt, WorkflowSteps } from './workflow'
