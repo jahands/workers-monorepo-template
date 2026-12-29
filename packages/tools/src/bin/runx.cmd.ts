@@ -1,5 +1,4 @@
 import 'zx/globals'
-
 import { program } from '@commander-js/extra-typings'
 import { catchProcessError } from '@jahands/cli-tools/proc'
 
@@ -9,6 +8,7 @@ import { ciCmd } from '../cmd/ci.cmd'
 import { deployCmd } from '../cmd/deploy.cmd'
 import { devCmd } from '../cmd/dev.cmd'
 import { fixCmd } from '../cmd/fix.cmd'
+import { oxfmtCmd } from '../cmd/oxfmt.cmd'
 import { shfmtCmd } from '../cmd/shfmt.cmd'
 import { updateCmd } from '../cmd/update.cmd'
 
@@ -26,6 +26,7 @@ program
 	.addCommand(deployCmd)
 	.addCommand(ciCmd)
 	.addCommand(updateCmd)
+	.addCommand(oxfmtCmd)
 	.addCommand(shfmtCmd)
 
 	// Don't hang for unresolved promises

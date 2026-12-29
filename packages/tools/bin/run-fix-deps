@@ -1,5 +1,5 @@
-#!/bin/sh
-set -eu
+#!/bin/bash
+set -euo pipefail
 
 repo_root=$(git rev-parse --show-toplevel)
 cd "$repo_root"
@@ -7,5 +7,6 @@ cd "$repo_root"
 syncpack fix
 
 # Update lockfile if there were any changes to package.json files
-git status --porcelain | grep -q 'package.json' &&
-	pnpm install --child-concurrency=10 || true
+if git status --porcelain | grep -F 'package.json' >/dev/null; then
+	pnpm install
+fi

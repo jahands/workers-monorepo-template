@@ -2,8 +2,8 @@
 	"name": "example-worker-echoback",
 	"version": "0.1.4",
 	"private": true,
-	"sideEffects": false,
 	"type": "module",
+	"sideEffects": false,
 	"scripts": {
 		"build:wrangler": "runx build wrangler",
 		"check:lint": "run-oxlint",
@@ -24,10 +24,10 @@
 		"@repo/test-helpers": "workspace:*",
 		"@repo/tools": "workspace:*",
 		"@repo/typescript-config": "workspace:*",
-		"@types/node": "25.5.0",
+		"@types/node": "25.6.0",
 		"vite": "7.3.5",
-		"vitest": "4.1.5",
+		"vitest": "4.1.11",
 		"wrangler": "4.111.0",
-		"zod": "4.3.6"
+		"zod": "4.6.7"
 	}
 }

@@ -2,8 +2,9 @@
 	"name": "@repo/test-helpers",
 	"version": "0.1.0",
 	"private": true,
-	"sideEffects": true,
 	"type": "module",
+	"sideEffects": true,
+	"main": "src/index.ts",
 	"exports": {
 		".": "./src/index.ts",
 		"./matchers": "./src/matchers.ts",
@@ -11,7 +12,6 @@
 		"./suite": "./src/suite.ts",
 		"./test": "./src/test.ts"
 	},
-	"main": "src/index.ts",
 	"scripts": {
 		"check:lint": "run-oxlint",
 		"check:types": "run-tsc",
@@ -19,7 +19,7 @@
 	},
 	"dependencies": {
 		"msw": "2.13.4",
-		"zod": "4.3.6"
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
 		"@cloudflare/vitest-pool-workers": "0.16.18",
@@ -27,9 +27,9 @@
 		"@repo/tools": "workspace:*",
 		"@repo/typescript-config": "workspace:*",
 		"vite": "7.3.5",
-		"vitest": "4.1.5"
+		"vitest": "4.1.11"
 	},
 	"peerDependencies": {
-		"vitest": "4.1.5"
+		"vitest": "4.1.11"
 	}
 }

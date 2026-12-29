@@ -17,10 +17,10 @@ import type { OxlintConfig } from 'oxlint'
 const config = getConfig()
 
 export function getTanstackConfig() {
-  return {
-    ...config,
-    ignorePatterns: [...config.ignorePatterns, 'src/routeTree.gen.ts'],
-  } as const satisfies OxlintConfig
+	return {
+		...config,
+		ignorePatterns: [...config.ignorePatterns, 'src/routeTree.gen.ts'],
+	} as const satisfies OxlintConfig
 }
 ```
 

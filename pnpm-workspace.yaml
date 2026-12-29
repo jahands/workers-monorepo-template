@@ -4,25 +4,41 @@ packages:
   - 'turbo/generators'
 
 allowBuilds:
-  core-js-pure: true
+  core-js-pure: false
   esbuild: true
-  msw: true
+  msw: false
   sharp: true
   unrs-resolver: true
   workerd: true
 
 autoInstallPeers: true
 
+childConcurrency: 10
+
 # Prevent concurrent implicit installs when Turbo runs multiple package scripts
 verifyDepsBeforeRun: error
 
+# node_modules links packages from the store, so a new worktree installs in about a second.
+enableGlobalVirtualStore: true
+
+# Each store package resolves only its own dependencies, so types it uses without declaring them must be added.
+addMissingPeerTypes: true
+
+packageExtensions:
+  bun-types:
+    dependencies:
+      undici-types: ~7.19.0
+  zx:
+    dependencies:
+      '@types/fs-extra': ^11.0.4
+
 publicHoistPattern:
-  - '*prettier*'
   - oxlint
   - oxlint-tsgolint
   - '@typescript/native-preview'
 
 configDependencies:
+  '@pnpm/plugin-types-fixer': 0.1.0+sha512-bLww63gRHi7siYTqFJb5qNdcXadU0jv20Et6z5AryMZ7FlLolbEJOrXLpg8+amQZNHHNW1dfFUBGVw/9ezQbFg==
   '@pnpm/trusted-deps': 0.1.1+sha512-jI3PWNv2zCg9+KHI3qQTsa534c5nisZQrHFeWSyyHoUXcuzvjkXxQKPFLJ/qtNAF+PtKHDlRntO2aZKb3VDuHQ==
 
 onlyBuiltDependenciesFile: node_modules/.pnpm-config/@pnpm/trusted-deps/allow.json

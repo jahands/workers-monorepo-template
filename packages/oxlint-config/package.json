@@ -2,17 +2,17 @@
 	"name": "@repo/oxlint-config",
 	"version": "0.1.0",
 	"private": true,
-	"sideEffects": false,
 	"type": "module",
+	"sideEffects": false,
 	"exports": {
 		".": "./src/default.config.ts"
 	},
 	"dependencies": {
-		"oxlint": "1.60.0",
-		"oxlint-tsgolint": "0.21.1"
+		"oxlint": "1.99.0",
+		"oxlint-tsgolint": "7.1.2000"
 	},
 	"devDependencies": {
-		"@types/node": "25.5.0",
-		"vitest": "4.1.5"
+		"@types/node": "25.6.0",
+		"vitest": "4.1.11"
 	}
 }

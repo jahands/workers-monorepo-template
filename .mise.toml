@@ -1,15 +1,14 @@
 [tools]
-pnpm = "11.2.2"
-node = "22"
-# bun 1.3.14 segfaults on linux x64
-bun   = "1.3.12"
-just  = "1.42.4"
-fd    = "latest"
-rg    = "latest"
-shfmt = "latest"
-
-# used by run-vitest-watch
-watchexec = "latest"
+pnpm = "12.26.0"
+node = "24"
+bun = "1.5.0"
+just = "1.42.4"
+hk = "2.12.0"
+turbo = "2.11.17"
+fd = "latest"
+rg = "latest"
+shfmt = "3.15.0"
+watchexec = "2.8.0"
 
 [settings]
 idiomatic_version_file_enable_tools = []

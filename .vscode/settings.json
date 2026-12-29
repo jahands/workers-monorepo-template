@@ -22,6 +22,7 @@
 
 	// I always prefer format on save
 	"editor.formatOnSave": true,
+	"editor.defaultFormatter": "oxc.oxc-vscode",
 
 	"github-actions.workflows.pinned.workflows": [
 		".github/workflows/release.yml",
