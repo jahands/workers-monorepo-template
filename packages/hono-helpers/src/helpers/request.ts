@@ -27,13 +27,11 @@ export function getRequestLogData<T extends HonoApp>(
 	requestStartTimestamp: number
 ): LogDataRequest {
 	const redactedUrl = redactUrl(c.req.url)
-	const currentPath = routePath(c)
-
 	return {
 		url: redactedUrl.toString(),
 		method: c.req.method,
 		path: c.req.path,
-		routePath: currentPath,
+		routePath: routePath(c),
 		searchParams: redactedUrl.searchParams.toString(),
 		headers: stringifyHeaders(c.req.raw.headers),
 		ip:
