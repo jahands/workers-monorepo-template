@@ -35,6 +35,27 @@ export default defineConfig(async () => {
 
 	const testDependsOn = ['build', 'build:cf-types', 'topo'] satisfies string[]
 
+	const packageTests = Object.fromEntries(
+		packageJsons.flatMap((pkg) => {
+			if (
+				!pkg.scripts?.test ||
+				!pkg.scripts['build:cf'] ||
+				!pkg.devDependencies?.['@cloudflare/test-server']
+			) {
+				return []
+			}
+			return [
+				[
+					`${pkg.name}#test`,
+					{
+						dependsOn: [...testDependsOn, 'build:cf'],
+						outputLogs: 'new-only',
+					} satisfies Pipeline,
+				],
+			]
+		})
+	)
+
 	return {
 		globalDependencies: ['**/.dev.vars'],
 		globalEnv: ['CI', 'GITHUB_ACTIONS', 'VITEST'],
@@ -103,6 +124,7 @@ export default defineConfig(async () => {
 				dependsOn: testDependsOn,
 				outputLogs: 'new-only',
 			},
+			...packageTests,
 			'@repo/tools#test': {
 				dependsOn: testDependsOn,
 				outputLogs: 'new-only',

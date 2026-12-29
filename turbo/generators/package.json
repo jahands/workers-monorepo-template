@@ -7,7 +7,7 @@
 	"scripts": {
 		"check:lint": "run-oxlint",
 		"check:types": "run-tsc",
-		"test": "run-vitest"
+		"test": "runx test --"
 	},
 	"dependencies": {
 		"@turbo/gen": "2.11.17",

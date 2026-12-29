@@ -65,6 +65,10 @@
 			"dependsOn": ["build", "build:cf-types", "topo"],
 			"outputLogs": "new-only"
 		},
+		"example-worker-echoback#test": {
+			"dependsOn": ["build", "build:cf-types", "topo", "build:cf"],
+			"outputLogs": "new-only"
+		},
 		"@repo/tools#test": {
 			"dependsOn": ["build", "build:cf-types", "topo"],
 			"inputs": [
