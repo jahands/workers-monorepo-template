@@ -1,21 +1,16 @@
 # Workers Monorepo Template
 
-This template provides a fully featured monorepo for managing multiple Cloudflare Workers.
+A Turborepo + pnpm monorepo template for building, testing, and deploying Cloudflare Workers.
 
 ## Why a Monorepo?
 
-Managing multiple related services (like Cloudflare Workers) in separate repositories can become complex. A monorepo approach offers several advantages:
-
-- **Simplified dependency management** - `pnpm workspaces` allow you to manage dependencies across all your workers and shared packages from a single place. The tool `syncpack` (configured via `.syncpackrc.cjs`) help keep versions consistent.
-- **Code sharing and reuse** - Easily create and share common logic, types, and utilities between workers by placing them in the `packages/` directory. Changes to shared code are immediately available to all consumers.
-- **Atomic commits** - Changes affecting multiple workers or shared libraries can be committed together, making the history easier to understand and reducing the risk of inconsistencies.
-- **Consistent tooling** - Apply the same build, test, linting, and formatting configurations (e.g., via Turborepo in `turbo.config.ts` and shared configs in `packages/`) across all projects, ensuring consistent tooling and code quality across Workers.
-- **Streamlined CI/CD** - A single pipeline (like the ones in `.github/workflows/`) can build, test, and deploy all Workers, simplifying the release process.
-- **Easier refactoring** - Refactoring code that spans multiple workers or shared packages is significantly easier within a single repository.
+- **Consistent dependency management** - `pnpm` workspaces (v12) and `syncpack` (`.syncpackrc.cjs`) keep versions pinned and synchronized across apps and packages.
+- **Shared libraries and configs** - Share runtime helpers (`@repo/hono-helpers`, `@repo/effect-helpers`, `@repo/metrics`), Cloudflare/Vite defaults (`@repo/cloudflare-config`), testing utilities (`@repo/test-helpers`), linting rules (`@repo/oxlint-config`), and `tsconfig` presets (`@repo/typescript-config`).
+- **Fast local tooling** - `oxfmt` for formatting, `oxlint` + `oxlint-tsgolint` for type-aware linting, `effect-tsgo` (`@typescript/native-preview`) for typechecking, `hk` for git hooks, `runx` (Effect v4 CLI) for repo automation, and `cf` + Vite 8 for building and deploying Workers.
+- **Real runtime tests** - Integration tests run built Workers in `workerd` via `@cloudflare/test-server` (`*.test-server.spec.ts`), alongside in-isolate Vitest tests via `@cloudflare/vitest-plugin`.
+- **CI/CD and versioning** - GitHub Actions workflows validate PR branches and deploy on `main`, with Changesets generating changelogs and version bumps.
 
 ## Quick Start
-
-You can bootstrap a new monorepo using this template by running:
 
 ```bash
 npm create workers-monorepo@latest
@@ -23,36 +18,39 @@ npm create workers-monorepo@latest
 
 ## Prerequisites
 
-- node.js v22 or later
-- pnpm v11 or later
-- bun 1.3 or later
-- rg (ripgrep) and fd - optional, but recommended
-- shfmt - optional, but recommended for shell formatting
-- mise - optional, but recommended for tool management (see `.mise.toml`)
+- Node.js 24+
+- pnpm 12+
+- Bun 1.5+
+- `hk` (optional, git hooks via `hk.pkl`)
+- `shfmt` (optional, shell script formatting)
+- `mise` (optional, manages tool versions from `.mise.toml`)
 
 ## Getting Started
 
-**Install Dependencies:**
+**Install dependencies (and git hooks if `hk` is installed):**
 
 ```bash
 just install
 ```
 
-**Run Development Server:**
+**Run development server:**
 
 ```bash
 just dev
 ```
 
-**Create a New Worker:**
-
-Use the built-in generator to scaffold a new Cloudflare Workers application:
+**Scaffold a new Worker or package:**
 
 ```bash
-just new-worker
+bun gen list
+bun gen new-worker --args name=my-worker
 ```
 
-This will guide you throught he setup process of creating a new application within the `apps/` directory.
+**Run checks and tests:**
+
+```bash
+bun turbo check:ci
+```
 
 **Deploy all Workers:**
 
@@ -60,65 +58,56 @@ This will guide you throught he setup process of creating a new application with
 just deploy
 ```
 
-Note: This will also deploy the example application in `apps/example-worker-echoback`. If you don't want to deploy that Worker, simply remove the deploy script from [apps/example/workers/echoback/package.json](apps/example-worker-echoback/package.json).
+Note: This also deploys `apps/example-worker-echoback`. Remove its `deploy` script in `apps/example-worker-echoback/package.json` if you do not want to deploy the example Worker.
 
 ## Repository Structure
 
-This monorepo is organized as follows:
-
-- `apps/` - Contains individual Cloudflare Worker applications. Each subdirectory is typically a deployable unit.
-  - `example-worker-echoback` - An example worker demonstrating basic functionality.
-- `packages/` - Shared libraries, utilities, and configurations used across multiple applications.
-- `packages/tools/` - A package containing various scripts and a CLI for developing the monorepo.
-  - Each Workers application's package.json scripts point to scripts within `packages/tools/bin/`. This makes it easier to keep scripts consistent across Workers.
-- `turbo/` - Contains `turbo gen` templates
-  - `fetch-worker`: A basic Cloudflare Worker template.
-  - `fetch-worker-minimal`: A Cloudflare Worker template without Hono or other extras.
-  - `fetch-worker-vite`: A Cloudflare Worker template using Vite for bundling and development.
-  - `workflows-worker`: A Cloudflare Worker template using [Workflows](https://developers.cloudflare.com/workflows/).
-  - `package`: A shared package template (`just new-package`).
-- `Justfile` - Defines convenient aliases for common development tasks.
-- `pnpm-workspace.yaml` - Defines the pnpm workspace structure.
-- `turbo.config.ts` - Configures Turborepo build and task execution. `turbo.json` is generated from this file via [`turbo-config`](https://www.npmjs.com/package/turbo-config) (run `just generate-turbo-config` after editing).
-- `.syncpackrc.cjs` - Configures `syncpack` for managing and synchronizing dependency versions across packages in the monorepo.
-  - The included configuration ensures that dependencies are all kept in sync and use a pinned version so that we can choose when to update dependencies.
+- `apps/` - Deployable Cloudflare Workers.
+  - `example-worker-echoback` - Example Hono Worker using `cf`, `cloudflare.config.ts`, `vite.config.ts`, `withMetrics()`, and both `vitest-plugin` and `test-server` tests.
+- `packages/` - Shared libraries, utilities, and configurations:
+  - `@repo/cloudflare-config` - `defineWorkerConfig`, `productionSecret`, compatibility defaults, and Vite `dependencySourceMaps` plugin.
+  - `@repo/dependency-tests` - Runtime compatibility tests for Cloudflare Workers and key libraries.
+  - `@repo/effect-helpers` - Effect v4 runtime wrappers and typed Cloudflare binding clients (R2, KV, Cache, Durable Objects, Workflows, Analytics Engine).
+  - `@repo/hono-helpers` - Hono middleware (`withMetrics`, `withCache`, `withDefaultCors`, `withNotFound`, `withOnError`) and logging/error helpers.
+  - `@repo/metrics` - Typed Cloudflare Workers Analytics Engine metrics (`AEMetric`, `AEWriter`, `RequestMetric`, `ErrorMetric`).
+  - `@repo/oxlint-config` - Shared `oxlint` config, custom workspace rules, and TanStack React preset.
+  - `@repo/test-helpers` - `setupWorkerTestServer`, outbound HTTP mocking (`@msw/cloudflare`), WebSocket helpers, custom Vitest matchers, and snapshot serializers.
+  - `@repo/tools` - Effect v4 `runx` CLI and bin wrappers (`run-tsc`, `run-oxlint`, `run-cf-workers-types`, `runx test`, etc.).
+  - `@repo/typescript-config` - Shared `tsconfig` presets (`base`, `lib`, `bun`, `effect`, `workers`, `workers-lib`, `tanstack-start`).
+  - `@repo/workspace-dependencies` - Root-only dependencies isolated from workspace packages.
+- `turbo/generators/` - Plop generators (`bun gen list`):
+  - `new-worker` - Hono fetch Worker (`cf`, `cloudflare.config.ts`, `vite.config.ts`, `withMetrics()`, `*.test-server.spec.ts`).
+  - `new-worker-minimal` - Minimal fetch Worker without Hono.
+  - `workflows-worker` - Hono + Cloudflare Workflows Worker with `introspectWorkflowInstance` test.
+  - `tanstack-worker` - TanStack Start + Tailwind Cloudflare Worker.
+  - `tanstack-hono-worker` - TanStack Start Cloudflare Worker mounted behind Hono.
+  - `new-package` - Shared TypeScript package.
+- `.agents/skills/` - Skills for AI coding agents (`effect-v4`, `workers-metrics`, `turbo-generators`, `turborepo`, `update-deps`, `update-cloudflare-deps`, `get-workspace-workers`).
+- `Justfile` - Command shortcuts (`just --list`).
+- `hk.pkl` - Git hooks for formatting and changeset validation (`hk check --all`).
+- `oxfmt.config.ts` / `oxlint.config.ts` - Root formatter and linter configs.
+- `turbo.config.ts` - Source of truth for `turbo.json` (run `just generate-turbo-config` after editing).
+- `.syncpackrc.cjs` - Dependency version synchronization rules.
 
 ## Available Commands
 
-This repository uses a `Justfile` to provide easy access to common commands. You can explore all available commands by running `just --list`.
+Run `just --list` for all shortcuts. Common commands:
 
-Here are some key commands:
-
-- `just` - Show a list of available commands.
-- `just install` - Install all dependencies.
-- `just dev` - Start development server (context-aware: runs `bun runx dev`).
-- `just build` - Build all workers (runs `bun turbo build`).
-- `just test` - Run tests (runs `bun vitest`).
-- `just check` - Check code quality: deps, lint, types, format (runs `bun runx check`).
-- `just lint` - Check lint + types across the repo, continuing past failures.
-- `just fix` - Fix code issues: deps, lint, format, workers-types (runs `bun runx fix`).
-- `just preview` - Run Workers in preview mode.
-- `just deploy` - Deploy workers (runs `bun turbo deploy`).
-- `just cs` - Create a new changeset for versioning.
-- `just update deps` - Update dependencies across the monorepo with syncpack.
-- `just update pnpm` - Update pnpm version.
-- `just update turbo` - Update turbo version.
-- `just new-worker` (alias: `just gen`) - Generate a new Cloudflare Worker.
-- `just new-package` - Generate a new package for sharing code.
-
-For a complete list of available commands, run `just` or see the [Justfile](./Justfile) for more details.
+- `just install` - Install dependencies and `hk` git hooks.
+- `just setup-worktree` - Clone `node_modules` from a matching sibling git worktree.
+- `just dev` - Start development server (`bun runx dev`).
+- `just build` - Build packages and Workers (`bun turbo build`).
+- `just test` - Run tests (`bun turbo test`).
+- `just check` - Run repo checks (`bun runx check`).
+- `just lint` - Run `check:lint` and `check:types` across the repo with grouped logs.
+- `just fix` - Auto-fix formatting, deps, and lint issues (`bun runx fix`).
+- `just deploy` - Deploy Workers (`bun turbo deploy`).
+- `just cs` - Create a new changeset.
+- `bun gen list` - List generators and `--args` usage.
+- `just update deps` / `just update pnpm` / `just update turbo` - Update dependencies or tooling.
+- `just generate-turbo-config` - Regenerate `turbo.json` from `turbo.config.ts`.
 
 ## GitHub Actions
 
-This repository includes GitHub Actions workflows defined in the `.github/workflows` directory:
-
-- **`branches.yml` (Branches Workflow):**
-  - Triggered on pushes to any branch _except_ `main`.
-  - Installs dependencies with pnpm.
-  - Runs checks/tests (`bun runx ci check`)
-
-- **`release.yml` (Release Workflow):**
-  - Triggered on pushes to the `main` branch.
-  - Contains two jobs:
-    - `test-and-deploy`: Installs dependencies, runs checks/tests (`bun turbo check:ci`), and then deploys all workers (`bun turbo deploy`). This step requires the `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` secrets to be configured in your repository's GitHub secrets.
-    - `create-release-pr`: Uses [Changesets](https://github.com/changesets/changesets) to create a pull request that compiles changelogs and bumps package versions. This PR is primarily for documentation and versioning, as deployment happens directly on merge to `main`.
+- **`.github/workflows/branches.yml`** - Runs `bun turbo --log-order=grouped check:ci` on non-`main` branches.
+- **`.github/workflows/release.yml`** - Runs `bun turbo --log-order=grouped check:ci`, deploys Workers (`bun turbo deploy`), and runs Changesets to open/update the release PR on `main`. Requires `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID` repository secrets.

@@ -1,42 +1,18 @@
-# `@repo/oxlint-config`
+# @repo/oxlint-config
 
-Collection of internal oxlint configurations.
+## What
 
-## Adding additional configs
+Shared `oxlint` configurations (`@repo/oxlint-config`, `@repo/oxlint-config/tanstack`), workspace-specific custom lint rules (`@repo/oxlint-config/rules`), and the `go-internal` boundary plugin bridge (`@repo/oxlint-config/go-internal`).
 
-You may want to add additional configs with overrides for different frameworks.
+## Intent
 
-For example, you can add a TanStack Start config by adding `src/tanstack.config.ts`:
+Enforce consistent TypeScript, React, testing, and Cloudflare Worker config invariants across the monorepo from a single shared lint config package.
 
-```ts
-// src/tanstack.config.ts
-import { getConfig } from '@repo/oxlint-config'
+## Using the TanStack preset
 
-import type { OxlintConfig } from 'oxlint'
-
-const config = getConfig()
-
-export function getTanstackConfig() {
-	return {
-		...config,
-		ignorePatterns: [...config.ignorePatterns, 'src/routeTree.gen.ts'],
-	} as const satisfies OxlintConfig
-}
-```
-
-And then updating [package.json](./package.json) exports:
-
-```json
-	"exports": {
-		".": "./src/default.config.ts",
-		"./tanstack": "./src/tanstack.config.ts"
-	},
-```
-
-Finally, import it to your TanStack Start app:
+In a TanStack Start app, add an `oxlint.config.ts`:
 
 ```ts
-// apps/my-tanstack-project/oxlint.config.ts
 import { defineConfig } from '@repo/oxlint-config'
 import { getTanstackConfig } from '@repo/oxlint-config/tanstack'
 
