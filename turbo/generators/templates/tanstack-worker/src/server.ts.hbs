@@ -1,0 +1,9 @@
+import serverEntry from '@tanstack/react-start/server-entry'
+
+import type { Env } from './{{ slug name }}.context'
+
+export default {
+	async fetch(request): Promise<Response> {
+		return serverEntry.fetch(request)
+	},
+} satisfies ExportedHandler<Env>

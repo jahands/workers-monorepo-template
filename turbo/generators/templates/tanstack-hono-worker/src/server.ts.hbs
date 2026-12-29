@@ -1,0 +1,24 @@
+import serverEntry from '@tanstack/react-start/server-entry'
+import { Hono } from 'hono'
+import { useWorkersLogger } from 'workers-tagged-logger'
+
+import { withMetrics, withOnError } from '@repo/hono-helpers'
+
+import type { Env, HonoApp } from './{{ slug name }}.context'
+
+const app = new Hono<HonoApp>()
+	.use(
+		'*',
+		(c, next) =>
+			useWorkersLogger(c.env.NAME, {
+				environment: c.env.ENVIRONMENT,
+				release: c.env.RELEASE,
+			})(c, next),
+		withMetrics()
+	)
+	.onError(withOnError())
+	.mount('/', serverEntry.fetch)
+
+export default {
+	fetch: app.fetch,
+} satisfies ExportedHandler<Env>

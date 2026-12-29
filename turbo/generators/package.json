@@ -11,13 +11,17 @@
 	},
 	"dependencies": {
 		"@turbo/gen": "2.11.17",
+		"picomatch": "4.0.4",
 		"slugify": "1.6.8",
+		"ts-pattern": "5.9.0",
+		"yaml": "2.8.3",
 		"zod": "4.6.7",
 		"zx": "8.8.5"
 	},
 	"devDependencies": {
 		"@repo/tools": "workspace:*",
 		"@repo/typescript-config": "workspace:*",
+		"@types/picomatch": "3.0.2",
 		"vitest": "4.1.11"
 	}
 }

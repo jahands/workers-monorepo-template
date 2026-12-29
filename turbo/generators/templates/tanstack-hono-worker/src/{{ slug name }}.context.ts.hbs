@@ -1,0 +1,10 @@
+import type { HonoApp as BaseHonoApp, SharedHonoEnv, SharedHonoVariables } from '@repo/hono-helpers'
+
+export type Env = SharedHonoEnv & {
+	// Add bindings here
+}
+
+export interface HonoApp extends BaseHonoApp {
+	Bindings: Env
+	Variables: SharedHonoVariables
+}

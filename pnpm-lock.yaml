@@ -611,9 +611,21 @@ importers:
       '@turbo/gen':
         specifier: 2.11.17
         version: 2.11.17(@types/node@25.6.0)
+      '@types/picomatch':
+        specifier: 3.0.2
+        version: 3.0.2
+      picomatch:
+        specifier: 4.0.4
+        version: 4.0.4
       slugify:
         specifier: 1.6.8
         version: 1.6.8
+      ts-pattern:
+        specifier: 5.9.0
+        version: 5.9.0
+      yaml:
+        specifier: 2.8.3
+        version: 2.8.3
       zod:
         specifier: 4.6.7
         version: 4.6.7
@@ -629,7 +641,7 @@ importers:
         version: link:../../packages/typescript-config
       vitest:
         specifier: 4.1.11
-        version: 4.1.11(@types/node@25.6.0)(@vitest/ui@4.1.11)(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.2))(vite@8.4.2(@types/node@25.6.0)(esbuild@0.28.2)(yaml@2.9.1))
+        version: 4.1.11(@types/node@25.6.0)(@vitest/ui@4.1.11)(msw@2.15.0(@types/node@25.6.0)(typescript@6.0.2))(vite@8.4.2(@types/node@25.6.0)(esbuild@0.28.2)(yaml@2.8.3))
 
 packages:
 
@@ -2284,6 +2296,9 @@ packages:
   '@types/node@25.6.0':
     resolution: {integrity: sha512-+qIYRKdNYJwY3vRCZMdJbPLJAtGjQBudzZzdzwQYkEPQd+PJGixUL5QfvCLDaULoLv+RhT3LDkwEfKaAkgSmNQ==}
 
+  '@types/picomatch@3.0.2':
+    resolution: {integrity: sha512-n0i8TD3UDB7paoMMxA3Y65vUncFJXjcUf7lQY7YyKGl6031FNjfsLs6pdLFCy2GNFxItPJG8GvvpbZc2skH7WA==}
+
   '@types/picomatch@4.0.3':
     resolution: {integrity: sha512-iG0T6+nYJ9FAPmx9SsUlnwcq1ZVRuCXcVEvWnntoPlrOpwtSTKNDC9uVAxTsC3PUvJ+99n4RpAcNgBbHX3JSnQ==}
 
@@ -2748,8 +2763,8 @@ packages:
   picocolors@1.1.1:
     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
 
-  picomatch@4.0.3:
-    resolution: {integrity: sha512-5gTmgEY/sqK6gFXLIsQNH19lWb4ebPDLA4SdLP7dsWkIXHWlG66oPuVvXSGFPppYZz8ZDZq0dYYrbHfBCVUb1Q==}
+  picomatch@4.0.4:
+    resolution: {integrity: sha512-QP88BAKvMam/3NxH6vj2o21R6MjxZUAd6nlwAS/pnGvN9IVLocLHxGYIzFhg6fUQ+5th6P4dv4eW9jX3DSIj7A==}
     engines: {node: '>=12'}
 
   picomatch@4.0.7:
@@ -4496,6 +4511,8 @@ snapshots:
     dependencies:
       undici-types: 7.19.2
 
+  '@types/picomatch@3.0.2': {}
+
   '@types/picomatch@4.0.3': {}
 
   '@types/semver@7.7.1': {}
@@ -4746,10 +4763,10 @@ snapshots:
     dependencies:
       fast-string-width: 3.0.2
 
-  fdir@6.5.0(@types/picomatch@4.0.3)(picomatch@4.0.3):
+  fdir@6.5.0(@types/picomatch@4.0.3)(picomatch@4.0.4):
     optionalDependencies:
       '@types/picomatch': 4.0.3
-      picomatch: 4.0.3
+      picomatch: 4.0.4
 
   fdir@6.5.0(@types/picomatch@4.0.3)(picomatch@4.0.7):
     optionalDependencies:
@@ -5003,7 +5020,7 @@ snapshots:
 
   picocolors@1.1.1: {}
 
-  picomatch@4.0.3: {}
+  picomatch@4.0.4: {}
 
   picomatch@4.0.7: {}
 
@@ -5199,8 +5216,8 @@ snapshots:
   tinyglobby@0.2.15:
     dependencies:
       '@types/picomatch': 4.0.3
-      fdir: 6.5.0(@types/picomatch@4.0.3)(picomatch@4.0.3)
-      picomatch: 4.0.3
+      fdir: 6.5.0(@types/picomatch@4.0.3)(picomatch@4.0.4)
+      picomatch: 4.0.4
 
   tinyglobby@0.2.17:
     dependencies:
@@ -5305,7 +5322,7 @@ snapshots:
       magic-string: 0.30.21
       obug: 2.1.1
       pathe: 2.0.3
-      picomatch: 4.0.3
+      picomatch: 4.0.4
       std-env: 4.0.0
       tinybench: 2.9.0
       tinyexec: 1.0.4
@@ -5335,7 +5352,7 @@ snapshots:
       magic-string: 0.30.21
       obug: 2.1.1
       pathe: 2.0.3
-      picomatch: 4.0.3
+      picomatch: 4.0.4
       std-env: 4.0.0
       tinybench: 2.9.0
       tinyexec: 1.0.4

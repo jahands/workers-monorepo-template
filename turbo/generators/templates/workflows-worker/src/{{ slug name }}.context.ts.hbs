@@ -1,0 +1,13 @@
+import type { HonoApp, SharedHonoEnv, SharedHonoVariables } from '@repo/hono-helpers'
+import type { {{ pascal workflowName }}Params } from './workflows/{{ slug workflowName }}/{{ slug workflowName }}'
+
+export type Env = SharedHonoEnv & {
+	{{ pascal workflowName }}: Workflow<{{ pascal workflowName }}Params>
+}
+
+export type Variables = SharedHonoVariables
+
+export interface App extends HonoApp {
+	Bindings: Env
+	Variables: Variables
+}

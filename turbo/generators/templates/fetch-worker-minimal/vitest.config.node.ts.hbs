@@ -1,0 +1,11 @@
+import { defineConfig } from 'vitest/config'
+
+export default defineConfig({
+	test: {
+		name: '{{ slug name }}-test-server',
+		environment: 'node',
+		// CI sets FORCE_COLOR, which adds ANSI colors to the text getLogs() returns.
+		env: { FORCE_COLOR: '0' },
+		include: ['src/**/*.test-server.spec.ts', 'src/**/*.node.spec.ts'],
+	},
+})

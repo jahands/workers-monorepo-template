@@ -4,25 +4,22 @@ import { match } from 'ts-pattern'
 import { useWorkersLogger } from 'workers-tagged-logger'
 import * as z from 'zod'
 
-import { withNotFound, withOnError } from '@repo/hono-helpers'
+import { withMetrics, withNotFound, withOnError } from '@repo/hono-helpers'
 
-import type { App } from './context'
+import type { App, Env } from './{{ slug name }}.context'
 
 const app = new Hono<App>()
 	.use(
 		'*',
-		// middleware
 		(c, next) =>
 			useWorkersLogger(c.env.NAME, {
 				environment: c.env.ENVIRONMENT,
 				release: c.env.RELEASE,
-			})(c, next)
+			})(c, next),
+		withMetrics()
 	)
-
 	.onError(withOnError())
 	.notFound(withNotFound())
-
-	// Admin API to get an instance from any Workflow in this Worker
 	.get(
 		'/workflows/:workflowName/instances/:id',
 		sValidator(
@@ -45,13 +42,9 @@ const app = new Hono<App>()
 			})
 		}
 	)
-
-	// Create a new instance of the {{ pascal workflowName }} Workflow
 	.post('/workflows/{{ slug workflowName }}', async (c) => {
 		const instance = await c.env.{{ pascal workflowName }}.create({
-			params: {
-				// add params here
-			},
+			params: {},
 		})
 
 		return c.json({
@@ -60,5 +53,8 @@ const app = new Hono<App>()
 		})
 	})
 
-export default app
+export default {
+	fetch: app.fetch,
+} satisfies ExportedHandler<Env>
+
 export { {{ pascal workflowName }} } from './workflows/{{ slug workflowName }}/{{ slug workflowName }}'

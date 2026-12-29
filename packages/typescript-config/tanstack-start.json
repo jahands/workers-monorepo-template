@@ -1,0 +1,30 @@
+{
+	"$schema": "https://json.schemastore.org/tsconfig",
+	"extends": "./base.json",
+	"include": [
+		"${configDir}/.cloudflare/types/index.d.ts",
+		"${configDir}/env.d.ts",
+		"${configDir}/**/*.ts",
+		"${configDir}/**/*.tsx"
+	],
+	"compilerOptions": {
+		"lib": ["ESNext", "DOM", "DOM.Iterable"],
+		"types": [
+			"./.cloudflare/types/index.d.ts",
+			"node",
+			"vite/client",
+			"@cloudflare/vitest-plugin/types"
+		],
+		"jsx": "react-jsx",
+		"module": "ESNext",
+		"allowImportingTsExtensions": true,
+		"target": "ES2022",
+		"allowJs": true,
+		"resolveJsonModule": true,
+		"paths": {
+			"~/*": ["${configDir}/src/*"]
+		},
+		"declaration": false,
+		"declarationMap": false
+	}
+}

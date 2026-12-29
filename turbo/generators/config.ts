@@ -1,5 +1,14 @@
-import { NewPackageAnswers, NewWorkerAnswers, NewWorkflowsAnswers } from './answers'
+import path from 'node:path'
+
+import {
+	NewPackageAnswers,
+	NewTanstackWorkerAnswers,
+	NewWorkerAnswers,
+	NewWorkflowsAnswers,
+} from './answers'
+import { generators, setGenerator } from './helpers/flags'
 import { packageDestination } from './helpers/package-destination'
+import { partials } from './helpers/partials'
 import {
 	pascalText,
 	pascalTextPlural,
@@ -9,15 +18,23 @@ import {
 	slugifyTextSingular,
 } from './helpers/slugify'
 import { nameValidator } from './helpers/validate'
-import { fixAll } from './plugins/fix-all'
+import { workspaceDirValidator } from './helpers/workspace-dir'
 import { fixDepsAndFormat } from './plugins/fix-deps-and-format'
+import { pnpmFix } from './plugins/pnpm-fix'
 import { pnpmInstall } from './plugins/pnpm-install'
 
 import type { PlopTypes } from '@turbo/gen'
 
+interface TanstackGenerator {
+	name: string
+	description: string
+	honoDependencyPartial: string
+	templates: string[]
+}
+
 export default function generator(plop: PlopTypes.NodePlopAPI): void {
 	plop.setActionType('pnpmInstall', pnpmInstall as PlopTypes.CustomActionFunction)
-	plop.setActionType('fixAll', fixAll as PlopTypes.CustomActionFunction)
+	plop.setActionType('pnpmFix', pnpmFix as PlopTypes.CustomActionFunction)
 	plop.setActionType('fixDepsAndFormat', fixDepsAndFormat as PlopTypes.CustomActionFunction)
 
 	plop.setHelper('slug', slugifyText)
@@ -28,9 +45,27 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 	plop.setHelper('pascal-s', pascalTextSingular)
 	plop.setHelper('pascal-p', pascalTextPlural)
 
-	plop.setGenerator('new-worker', {
-		description: 'Create a new Cloudflare Worker using Hono',
+	// Packages are created in the directory the generator was run from, so only
+	// ask which workspace directory to use when running from the workspace root.
+	const inWorkspaceRoot = path.resolve(process.cwd()) === path.resolve(plop.getDestBasePath())
+	function dirPrompt(defaultDir: string): PlopTypes.PromptQuestion[] {
+		return inWorkspaceRoot
+			? [
+					{
+						type: 'input',
+						name: 'dir',
+						message: 'Workspace directory (relative to root, e.g. apps, packages)?',
+						default: defaultDir,
+						validate: (input: string) => workspaceDirValidator(plop.getDestBasePath(), input),
+					},
+				]
+			: []
+	}
+
+	setGenerator(plop, 'new-worker', {
+		description: 'Create a new Hono fetch Cloudflare Worker in <dir>/<name>/',
 		prompts: [
+			...dirPrompt('apps'),
 			{
 				type: 'input',
 				name: 'name',
@@ -41,22 +76,23 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 		actions: (data: unknown) => {
 			const answers = NewWorkerAnswers.parse(data)
 			process.chdir(answers.turbo.paths.root)
-			const destination = packageDestination(answers.turbo.paths, slugifyText(answers.name), 'apps')
+			const destination = packageDestination(
+				answers.turbo.paths,
+				slugifyText(answers.name),
+				answers.dir ?? 'apps'
+			)
 
 			const actions: PlopTypes.Actions = [
 				{
 					type: 'addMany',
 					base: 'templates/fetch-worker',
 					destination,
-					templateFiles: [
-						'templates/fetch-worker/**/**.hbs',
-						// dotfiles must be listed explicitly - '**.hbs' doesn't match them
-						'templates/fetch-worker/.dev.vars.example.hbs',
-					],
+					templateFiles: ['templates/fetch-worker/**/**.hbs'],
 					data: answers,
+					skipIfExists: true,
 				},
 				{ type: 'pnpmInstall' },
-				{ type: 'fixAll' },
+				{ type: 'pnpmFix' },
 				{ type: 'pnpmInstall' },
 			]
 
@@ -64,9 +100,10 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 		},
 	})
 
-	plop.setGenerator('new-worker-vite', {
-		description: 'Create a new Cloudflare Worker using Hono and Vite',
+	setGenerator(plop, 'new-worker-minimal', {
+		description: 'Create a new minimal fetch Cloudflare Worker in <dir>/<name>/',
 		prompts: [
+			...dirPrompt('apps'),
 			{
 				type: 'input',
 				name: 'name',
@@ -77,58 +114,23 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 		actions: (data: unknown) => {
 			const answers = NewWorkerAnswers.parse(data)
 			process.chdir(answers.turbo.paths.root)
-			const destination = packageDestination(answers.turbo.paths, slugifyText(answers.name), 'apps')
-
-			const actions: PlopTypes.Actions = [
-				{
-					type: 'addMany',
-					base: 'templates/fetch-worker-vite',
-					destination,
-					templateFiles: [
-						'templates/fetch-worker-vite/**/**.hbs',
-						// dotfiles must be listed explicitly - '**.hbs' doesn't match them
-						'templates/fetch-worker-vite/.dev.vars.example.hbs',
-					],
-					data: answers,
-				},
-				{ type: 'pnpmInstall' },
-				{ type: 'fixAll' },
-				{ type: 'pnpmInstall' },
-			]
-
-			return actions
-		},
-	})
-
-	plop.setGenerator('new-worker-minimal', {
-		description: 'Create a new Cloudflare Worker with a minimal fetch handler',
-		prompts: [
-			{
-				type: 'input',
-				name: 'name',
-				message: 'name of worker',
-				validate: nameValidator,
-			},
-		],
-		actions: (data: unknown) => {
-			const answers = NewWorkerAnswers.parse(data)
-			process.chdir(answers.turbo.paths.root)
-			const destination = packageDestination(answers.turbo.paths, slugifyText(answers.name), 'apps')
+			const destination = packageDestination(
+				answers.turbo.paths,
+				slugifyText(answers.name),
+				answers.dir ?? 'apps'
+			)
 
 			const actions: PlopTypes.Actions = [
 				{
 					type: 'addMany',
 					base: 'templates/fetch-worker-minimal',
 					destination,
-					templateFiles: [
-						'templates/fetch-worker-minimal/**/**.hbs',
-						// dotfiles must be listed explicitly - '**.hbs' doesn't match them
-						'templates/fetch-worker-minimal/.dev.vars.example.hbs',
-					],
+					templateFiles: ['templates/fetch-worker-minimal/**/**.hbs'],
 					data: answers,
+					skipIfExists: true,
 				},
 				{ type: 'pnpmInstall' },
-				{ type: 'fixAll' },
+				{ type: 'pnpmFix' },
 				{ type: 'pnpmInstall' },
 			]
 
@@ -136,9 +138,72 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 		},
 	})
 
-	plop.setGenerator('workflows-worker', {
-		description: 'Create a new Cloudflare Worker using Hono and Cloudflare Workflows',
+	const tanstackGenerators = [
+		{
+			name: 'tanstack-worker',
+			description: 'Create a new TanStack Start Cloudflare Worker in <dir>/<name>/',
+			honoDependencyPartial: '',
+			templates: ['templates/tanstack-worker'],
+		},
+		{
+			name: 'tanstack-hono-worker',
+			description:
+				'Create a new TanStack Start Cloudflare Worker served through a Hono app in <dir>/<name>/',
+			honoDependencyPartial: partials.honoDependency,
+			// Hono overrides are added first so shared tanstack-worker files skip them.
+			templates: ['templates/tanstack-hono-worker', 'templates/tanstack-worker'],
+		},
+	] satisfies TanstackGenerator[]
+
+	for (const gen of tanstackGenerators) {
+		setGenerator(plop, gen.name, {
+			description: gen.description,
+			prompts: [
+				...dirPrompt('apps'),
+				{
+					type: 'input',
+					name: 'name',
+					message: 'name of worker',
+					validate: nameValidator,
+				},
+			],
+			actions: (data: unknown) => {
+				const answers = NewTanstackWorkerAnswers.parse(data)
+				process.chdir(answers.turbo.paths.root)
+				plop.setPartial('honoDependencyPartial', gen.honoDependencyPartial)
+				const destination = packageDestination(
+					answers.turbo.paths,
+					slugifyText(answers.name),
+					answers.dir ?? 'apps'
+				)
+
+				const actions: PlopTypes.Actions = [
+					...gen.templates.map((base): PlopTypes.ActionType => ({
+						type: 'addMany',
+						base,
+						destination,
+						templateFiles: [
+							`${base}/**/**.hbs`,
+							`${base}/.cta.json.hbs`,
+							`${base}/public/.assetsignore.hbs`,
+						],
+						data: answers,
+						skipIfExists: true,
+					})),
+					{ type: 'pnpmInstall' },
+					{ type: 'pnpmFix' },
+					{ type: 'pnpmInstall' },
+				]
+
+				return actions
+			},
+		})
+	}
+
+	setGenerator(plop, 'workflows-worker', {
+		description: 'Create a new Cloudflare Workflows Worker in <dir>/<name>/',
 		prompts: [
+			...dirPrompt('apps'),
 			{
 				type: 'input',
 				name: 'name',
@@ -155,22 +220,23 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 		actions: (data: unknown) => {
 			const answers = NewWorkflowsAnswers.parse(data)
 			process.chdir(answers.turbo.paths.root)
-			const destination = packageDestination(answers.turbo.paths, slugifyText(answers.name), 'apps')
+			const destination = packageDestination(
+				answers.turbo.paths,
+				slugifyText(answers.name),
+				answers.dir ?? 'apps'
+			)
 
 			const actions: PlopTypes.Actions = [
 				{
 					type: 'addMany',
 					base: 'templates/workflows-worker',
 					destination,
-					templateFiles: [
-						'templates/workflows-worker/**/**.hbs',
-						// dotfiles must be listed explicitly - '**.hbs' doesn't match them
-						'templates/workflows-worker/.dev.vars.example.hbs',
-					],
+					templateFiles: ['templates/workflows-worker/**/**.hbs'],
 					data: answers,
+					skipIfExists: true,
 				},
 				{ type: 'pnpmInstall' },
-				{ type: 'fixAll' },
+				{ type: 'pnpmFix' },
 				{ type: 'pnpmInstall' },
 			]
 
@@ -178,9 +244,10 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 		},
 	})
 
-	plop.setGenerator('new-package', {
-		description: 'Create a new shared package',
+	setGenerator(plop, 'new-package', {
+		description: 'Create a new shared TypeScript package in <dir>/<name>/',
 		prompts: [
+			...dirPrompt('packages'),
 			{
 				type: 'input',
 				name: 'name',
@@ -197,7 +264,11 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 		actions: (data: unknown) => {
 			const answers = NewPackageAnswers.parse(data)
 			process.chdir(answers.turbo.paths.root)
-			const destination = packageDestination(answers.turbo.paths, slugifyText(answers.name))
+			const destination = packageDestination(
+				answers.turbo.paths,
+				slugifyText(answers.name),
+				answers.dir
+			)
 
 			const actions: PlopTypes.Actions = [
 				{
@@ -216,5 +287,21 @@ export default function generator(plop: PlopTypes.NodePlopAPI): void {
 
 			return actions
 		},
+	})
+
+	// Registered last so it only lists the generators above.
+	plop.setGenerator('list', {
+		description: 'List every generator with its description and --args usage',
+		prompts: [],
+		actions: [
+			() => {
+				console.log(
+					generators
+						.map(({ name, description, usage }) => `${name}\n  ${description}\n  ${usage}`)
+						.join('\n\n')
+				)
+				return 'listed'
+			},
+		],
 	})
 }

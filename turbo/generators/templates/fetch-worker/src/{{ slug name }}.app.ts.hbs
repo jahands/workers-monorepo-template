@@ -1,26 +1,24 @@
 import { Hono } from 'hono'
 import { useWorkersLogger } from 'workers-tagged-logger'
 
-import { withNotFound, withOnError } from '@repo/hono-helpers'
+import { withMetrics, withNotFound, withOnError } from '@repo/hono-helpers'
 
-import type { App } from './context'
+import type { App, Env } from './{{ slug name }}.context'
 
 const app = new Hono<App>()
 	.use(
 		'*',
-		// middleware
 		(c, next) =>
 			useWorkersLogger(c.env.NAME, {
 				environment: c.env.ENVIRONMENT,
 				release: c.env.RELEASE,
-			})(c, next)
+			})(c, next),
+		withMetrics()
 	)
-
 	.onError(withOnError())
 	.notFound(withNotFound())
+	.get('/', (c) => c.text('hello, world!'))
 
-	.get('/', async (c) => {
-		return c.text('hello, world!')
-	})
-
-export default app
+export default {
+	fetch: app.fetch,
+} satisfies ExportedHandler<Env>

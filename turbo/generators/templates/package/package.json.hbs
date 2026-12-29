@@ -4,19 +4,19 @@
 	"private": true,
 	"sideEffects": false,
 	"type": "module",
-	"main": "src/index.ts",
+	"main": "src/{{ slug name }}.pkg.ts",
+	"exports": {
+		".": "./src/{{ slug name }}.pkg.ts"
+	},
 	"scripts": {
 		"check:lint": "run-oxlint",
 		"check:types": "run-tsc",
-		"test": "run-vitest"
+		"test": "runx test --"
 	},
-	"dependencies": {},
 	"devDependencies": {
 		"@repo/tools": "workspace:*",
 		"@repo/typescript-config": "workspace:*",
-		"vitest": "4.1.5"{{#if usedInWorkers}},
-		"@cloudflare/vitest-pool-workers": "0.16.18",
-		"@cloudflare/workers-types": "5.20260703.1",
-		"vite": "7.3.5"{{/if}}
+		"vitest": "4.1.11"{{#if usedInWorkers}},
+		"@cloudflare/workers-types": "5.20261223.1"{{/if}}
 	}
 }

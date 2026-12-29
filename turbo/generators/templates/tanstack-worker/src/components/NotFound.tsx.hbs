@@ -1,0 +1,16 @@
+import { Link } from '@tanstack/react-router'
+
+export function NotFound() {
+	return (
+		<div className="mx-auto flex min-h-screen w-full max-w-3xl flex-col justify-center gap-6 px-6 py-16">
+			<h1 className="text-4xl font-semibold tracking-tight text-slate-100 md:text-5xl">404</h1>
+			<p className="text-base text-slate-300 md:text-lg">Page not found</p>
+			<Link
+				to="/"
+				className="inline-flex w-fit rounded-md border border-slate-700 bg-slate-900 px-4 py-2 text-sm font-medium text-slate-200 transition-colors hover:bg-slate-800"
+			>
+				Go home
+			</Link>
+		</div>
+	)
+}
