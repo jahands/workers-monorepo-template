@@ -9,6 +9,7 @@ import { deployCmd } from '../cmd/deploy.cmd'
 import { devCmd } from '../cmd/dev.cmd'
 import { fixCmd } from '../cmd/fix.cmd'
 import { oxfmtCmd } from '../cmd/oxfmt.cmd'
+import { runCmd } from '../cmd/run.cmd'
 import { shfmtCmd } from '../cmd/shfmt.cmd'
 import { updateCmd } from '../cmd/update.cmd'
 
@@ -27,6 +28,7 @@ program
 	.addCommand(ciCmd)
 	.addCommand(updateCmd)
 	.addCommand(oxfmtCmd)
+	.addCommand(runCmd)
 	.addCommand(shfmtCmd)
 
 	// Don't hang for unresolved promises

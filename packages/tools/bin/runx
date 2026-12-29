@@ -1,6 +1,57 @@
 #!/bin/sh
 set -eu
 
-script_path="$(realpath "$(dirname "$0")/../src/bin/runx.cmd.ts")"
+if [ -n "${RUNX_AOT:-}" ] && [ -r "$RUNX_AOT" ]; then
+	exec bun --aot-program-file "$RUNX_AOT" "$@"
+fi
 
-exec bun "$script_path" "$@"
+real_bin="$(realpath "$0")"
+tools_dir="${real_bin%/bin/*}"
+runx_src="$tools_dir/src/bin/runx.cmd.ts"
+
+if [ -n "${RUNX_NO_CACHE:-}" ] || [ -n "${CI:-}" ]; then
+	exec bun "$runx_src" "$@"
+fi
+
+repo_root="${tools_dir%/packages/tools}"
+cache_dir="$tools_dir/.cache"
+cache_aot="$cache_dir/runx"
+
+is_fresh() {
+	[ -r "$cache_aot" ] || return 1
+	[ -z "$(find \
+		"$repo_root/.mise.toml" \
+		"$tools_dir/src" \
+		"$tools_dir/package.json" \
+		"$tools_dir/scripts/build-runx.ts" \
+		"$repo_root/pnpm-lock.yaml" \
+		! -name '*.spec.ts' \
+		! -name '*.test.ts' \
+		-newer "$cache_aot" -print -quit 2>/dev/null)" ]
+}
+
+if is_fresh; then
+	exec bun --aot-program-file "$cache_aot" "$@"
+fi
+
+mkdir -p "$cache_dir"
+lock_dir="$cache_dir/build.lock"
+
+# Reclaim lock left behind by a killed builder.
+if [ -d "$lock_dir" ] && [ -n "$(find "$lock_dir" -maxdepth 0 -mmin +1 2>/dev/null)" ]; then
+	rmdir "$lock_dir" 2>/dev/null || true
+fi
+
+if mkdir "$lock_dir" 2>/dev/null; then
+	trap 'rmdir "$lock_dir" 2>/dev/null || true' EXIT INT TERM
+	if ! is_fresh; then
+		bun "$tools_dir/scripts/build-runx.ts" --outfile "$cache_aot" >/dev/null 2>&1 || true
+	fi
+	rmdir "$lock_dir" 2>/dev/null || true
+	trap - EXIT INT TERM
+	if is_fresh; then
+		exec bun --aot-program-file "$cache_aot" "$@"
+	fi
+fi
+
+exec bun "$runx_src" "$@"

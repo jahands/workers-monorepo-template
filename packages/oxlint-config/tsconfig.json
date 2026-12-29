@@ -1,5 +1,8 @@
 {
 	"extends": "@repo/typescript-config/lib.json",
 	"include": ["*.ts", "src/**/*.ts"],
-	"exclude": ["node_modules/"]
+	"exclude": ["node_modules/"],
+	"compilerOptions": {
+		"allowImportingTsExtensions": true
+	}
 }

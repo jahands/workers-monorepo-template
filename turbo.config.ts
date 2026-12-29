@@ -1,32 +1,41 @@
 import { defineConfig, pMap } from 'turbo-config'
 
-import { PackageJson } from '@repo/tools/package'
 import { getWorkspacePackages } from '@repo/tools/workspace'
 
-import type { z } from '@repo/workspace-dependencies/zod'
+import type { Pipeline } from 'turbo-config'
 
 export default defineConfig(async () => {
 	const packages = await getWorkspacePackages()
+	const packageJsons = await pMap(packages, (pkg) => pkg.getPackageJson())
 
-	const packageJsons = await pMap(packages, (pkg) => readJsonFile(PackageJson, pkg.pkgJsonPath))
+	const exportsBuiltOutputs = (pkg: (typeof packageJsons)[number]): boolean =>
+		[pkg.exports, pkg.types].some((value) => {
+			if (!value) {
+				return false
+			}
+			const serialized = typeof value === 'string' ? value : JSON.stringify(value)
+			return serialized.includes('dist/') || serialized.includes('build/')
+		})
 
-	// packages that need to be built before running commands in root
-	const buildPackages = packageJsons
+	const lintBuildPackages = packageJsons
 		.flatMap((pkg) => {
-			// we need to build all packages before linting/testing from
-			// the root due to some files importing from built files
 			const deps: string[] = []
-			if (pkg.scripts?.build) {
+			if (pkg.scripts?.build && exportsBuiltOutputs(pkg)) {
 				deps.push(`${pkg.name}#build`)
 			}
 			return deps
 		})
 		.sort()
 
+	// Exclude test files so editing a test doesn't invalidate builds or deploys across dependents.
+	const sourceInputs = ['$TURBO_DEFAULT$', '!**/*.{spec,test}.{ts,tsx}']
+
+	const testDependsOn = ['build', 'topo'] satisfies string[]
+
 	return {
 		globalDependencies: ['**/.dev.vars'],
 		globalEnv: ['CI', 'GITHUB_ACTIONS', 'VITEST'],
-		globalPassThroughEnv: ['WRANGLER_LOG', 'FORCE_COLOR'],
+		globalPassThroughEnv: ['WRANGLER_LOG', 'FORCE_COLOR', 'RUNX_AOT', 'RUNX_NO_CACHE'],
 		remoteCache: {
 			// Enable if using Turbo Remote Cache
 			enabled: false,
@@ -35,9 +44,11 @@ export default defineConfig(async () => {
 		ui: 'stream',
 		tasks: {
 			topo: {
+				inputs: sourceInputs,
 				dependsOn: ['^topo'],
 			},
 			build: {
+				inputs: sourceInputs,
 				dependsOn: ['^build', 'topo'],
 				outputs: ['dist/**', '.wrangler/deploy/config.json'],
 				outputLogs: 'new-only',
@@ -49,7 +60,6 @@ export default defineConfig(async () => {
 				persistent: true,
 				outputLogs: 'new-only',
 			},
-			// preview is used in Vite applications
 			preview: {
 				cache: false,
 				dependsOn: ['build', 'topo'],
@@ -58,13 +68,14 @@ export default defineConfig(async () => {
 				outputLogs: 'new-only',
 			},
 			deploy: {
+				inputs: sourceInputs,
 				cache: false,
 				dependsOn: ['build', 'topo'],
 				env: ['CLOUDFLARE_ACCOUNT_ID', 'CLOUDFLARE_API_TOKEN'],
 				outputLogs: 'new-only',
 			},
-			// build:wrangler isn't used much, but can be useful for debugging
 			'build:wrangler': {
+				inputs: sourceInputs,
 				dependsOn: ['build', 'topo'],
 				outputLogs: 'new-only',
 			},
@@ -72,31 +83,38 @@ export default defineConfig(async () => {
 				dependsOn: ['check:types', 'check:workers-types', 'check:lint', 'topo'],
 				outputLogs: 'new-only',
 			},
-			'//#test:ci': {
-				// all workspace packages with a build script need to be
-				// built before running tests from the root
-				dependsOn: ['build', ...buildPackages],
+			test: {
+				dependsOn: testDependsOn,
 				outputLogs: 'new-only',
 			},
-			'test:ci': {
-				dependsOn: ['build', 'topo'],
+			'@repo/tools#test': {
+				dependsOn: testDependsOn,
 				outputLogs: 'new-only',
-			},
+				// workspace.spec.ts reads every workspace package.json
+				inputs: [
+					'$TURBO_DEFAULT$',
+					'$TURBO_ROOT$/**/package.json',
+					'!$TURBO_ROOT$/**/node_modules/**',
+				],
+			} satisfies Pipeline,
 			'check:ci': {
 				dependsOn: [
 					'//#check:turbo-config',
 					'//#check:format',
 					'//#check:deps',
+					'//#check:changesets',
 					'check:types',
 					'check:workers-types',
 					'//#check:lint:all',
-					'//#test:ci',
-					'test:ci',
+					'test',
 					'topo',
 				],
 				outputLogs: 'new-only',
 			},
 			'//#check:turbo-config': {
+				outputLogs: 'new-only',
+			},
+			'//#check:changesets': {
 				outputLogs: 'new-only',
 			},
 			'//#check:deps': {
@@ -115,9 +133,7 @@ export default defineConfig(async () => {
 				outputLogs: 'new-only',
 			},
 			'//#check:lint:all': {
-				// all workspace packages with a build script need to be
-				// built before linting from the root
-				dependsOn: buildPackages,
+				dependsOn: lintBuildPackages,
 				outputLogs: 'new-only',
 			},
 			'//#check:format': {
@@ -125,6 +141,7 @@ export default defineConfig(async () => {
 				outputLogs: 'new-only',
 			},
 			'fix:workers-types': {
+				inputs: sourceInputs,
 				dependsOn: ['topo'],
 				outputs: ['worker-configuration.d.ts'],
 				outputLogs: 'new-only',
@@ -140,12 +157,3 @@ export default defineConfig(async () => {
 		},
 	}
 })
-
-async function readFile(path: string): Promise<string> {
-	// @ts-expect-error - No bun types in root
-	return Bun.file(path).text()
-}
-
-async function readJsonFile<T>(schema: z.ZodType<T>, path: string): Promise<T> {
-	return schema.parse(JSON.parse(await readFile(path)))
-}

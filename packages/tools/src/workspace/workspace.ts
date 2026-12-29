@@ -19,14 +19,11 @@ async function getPnpmWorkspace(): Promise<PnpmWorkspace> {
 }
 
 export type WorkspacePackage = {
-	/** name of the package from package.json */
 	name: string
-	/** package path relative to repo root */
 	path: string
-	/** absolute path to package */
 	fullPath: string
-	/** absolute path to package.json */
 	pkgJsonPath: string
+	getPackageJson: () => Promise<PackageJson>
 }
 
 /**
@@ -67,6 +64,7 @@ export async function getWorkspacePackages(): Promise<WorkspacePackage[]> {
 			path: dir,
 			fullPath: path.resolve(repoRoot, dir),
 			pkgJsonPath: pkgJsonAbsPath,
+			getPackageJson: async () => pkgJson,
 		}
 	})
 

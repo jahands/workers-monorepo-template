@@ -5,7 +5,7 @@ export default defineConfig({
 	plugins: [
 		cloudflareTest({
 			remoteBindings: false,
-			wrangler: { configPath: `${__dirname}/wrangler.jsonc` },
+			wrangler: { configPath: `${import.meta.dirname}/wrangler.jsonc` },
 			miniflare: {
 				bindings: {
 					ENVIRONMENT: 'VITEST',
@@ -14,6 +14,6 @@ export default defineConfig({
 		}),
 	],
 	test: {
-		setupFiles: [`${__dirname}/src/test/setup.ts`],
+		setupFiles: [`${import.meta.dirname}/src/test/setup.ts`],
 	},
 })

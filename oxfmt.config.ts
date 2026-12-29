@@ -78,6 +78,8 @@ export default defineConfig({
 		'.agents/skills/**',
 		'AGENTS.md',
 		'CLAUDE.md',
+		'**/.cache/**',
+		'**/.cloudflare/**',
 		'**/.nitro/**',
 		'**/.output/**',
 		'**/.tanstack/**',

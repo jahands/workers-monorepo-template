@@ -5,14 +5,30 @@
 	"type": "module",
 	"sideEffects": false,
 	"exports": {
-		".": "./src/default.config.ts"
+		".": "./src/default.config.ts",
+		"./go-internal": "./src/go-internal-plugin.ts",
+		"./rules": "./src/plugin/plugin.ts"
+	},
+	"scripts": {
+		"check:lint": "run-oxlint",
+		"check:types": "run-tsc",
+		"test": "run-vitest"
 	},
 	"dependencies": {
+		"@oxlint/plugins": "1.99.0",
+		"@repo/tools": "workspace:*",
+		"empathic": "2.0.0",
 		"oxlint": "1.99.0",
-		"oxlint-tsgolint": "7.1.2000"
+		"oxlint-plugin-go-internal": "0.2.0",
+		"oxlint-tsgolint": "7.1.2000",
+		"ts-pattern": "5.9.0",
+		"zod": "4.6.7"
 	},
 	"devDependencies": {
+		"@repo/typescript-config": "workspace:*",
 		"@types/node": "25.6.0",
-		"vitest": "4.1.11"
+		"p-map": "7.0.8",
+		"vitest": "4.1.11",
+		"zx": "8.8.5"
 	}
 }

@@ -2,17 +2,19 @@
 	"$schema": "https://v2-11-17.turborepo.dev/schema.json",
 	"globalDependencies": ["**/.dev.vars"],
 	"globalEnv": ["CI", "GITHUB_ACTIONS", "VITEST"],
-	"globalPassThroughEnv": ["WRANGLER_LOG", "FORCE_COLOR"],
+	"globalPassThroughEnv": ["WRANGLER_LOG", "FORCE_COLOR", "RUNX_AOT", "RUNX_NO_CACHE"],
 	"remoteCache": {
 		"enabled": false,
 		"signature": true
 	},
 	"tasks": {
 		"topo": {
-			"dependsOn": ["^topo"]
+			"dependsOn": ["^topo"],
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.{spec,test}.{ts,tsx}"]
 		},
 		"build": {
 			"dependsOn": ["^build", "topo"],
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.{spec,test}.{ts,tsx}"],
 			"outputLogs": "new-only",
 			"outputs": ["dist/**", ".wrangler/deploy/config.json"]
 		},
@@ -34,22 +36,29 @@
 			"cache": false,
 			"dependsOn": ["build", "topo"],
 			"env": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"],
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.{spec,test}.{ts,tsx}"],
 			"outputLogs": "new-only"
 		},
 		"build:wrangler": {
 			"dependsOn": ["build", "topo"],
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.{spec,test}.{ts,tsx}"],
 			"outputLogs": "new-only"
 		},
 		"check": {
 			"dependsOn": ["check:types", "check:workers-types", "check:lint", "topo"],
 			"outputLogs": "new-only"
 		},
-		"//#test:ci": {
-			"dependsOn": ["build", "@repo/workspace-dependencies#build"],
+		"test": {
+			"dependsOn": ["build", "topo"],
 			"outputLogs": "new-only"
 		},
-		"test:ci": {
+		"@repo/tools#test": {
 			"dependsOn": ["build", "topo"],
+			"inputs": [
+				"$TURBO_DEFAULT$",
+				"$TURBO_ROOT$/**/package.json",
+				"!$TURBO_ROOT$/**/node_modules/**"
+			],
 			"outputLogs": "new-only"
 		},
 		"check:ci": {
@@ -57,16 +66,19 @@
 				"//#check:turbo-config",
 				"//#check:format",
 				"//#check:deps",
+				"//#check:changesets",
 				"check:types",
 				"check:workers-types",
 				"//#check:lint:all",
-				"//#test:ci",
-				"test:ci",
+				"test",
 				"topo"
 			],
 			"outputLogs": "new-only"
 		},
 		"//#check:turbo-config": {
+			"outputLogs": "new-only"
+		},
+		"//#check:changesets": {
 			"outputLogs": "new-only"
 		},
 		"//#check:deps": {
@@ -94,6 +106,7 @@
 		},
 		"fix:workers-types": {
 			"dependsOn": ["topo"],
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.{spec,test}.{ts,tsx}"],
 			"outputLogs": "new-only",
 			"outputs": ["worker-configuration.d.ts"]
 		},
