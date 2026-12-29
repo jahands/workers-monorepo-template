@@ -5,13 +5,12 @@
 	"type": "module",
 	"sideEffects": false,
 	"scripts": {
-		"build:wrangler": "runx build wrangler",
+		"build:cf": "runx build cf",
+		"build:cf-types": "run-cf-workers-types",
 		"check:lint": "run-oxlint",
 		"check:types": "run-tsc",
-		"check:workers-types": "run-wrangler-types --check",
-		"deploy": "runx deploy wrangler",
-		"dev": "runx dev wrangler",
-		"fix:workers-types": "run-wrangler-types",
+		"deploy": "runx deploy cf",
+		"dev": "runx dev cf --",
 		"test": "run-vitest"
 	},
 	"dependencies": {
@@ -20,14 +19,16 @@
 		"workers-tagged-logger": "1.0.0"
 	},
 	"devDependencies": {
-		"@cloudflare/vitest-pool-workers": "0.16.18",
+		"@cloudflare/vite-plugin": "2.2.3",
+		"@cloudflare/vitest-plugin": "1.13.2",
+		"@repo/cloudflare-config": "workspace:*",
 		"@repo/test-helpers": "workspace:*",
 		"@repo/tools": "workspace:*",
 		"@repo/typescript-config": "workspace:*",
 		"@types/node": "25.6.0",
-		"vite": "7.3.5",
+		"cf": "1.4.0",
+		"vite": "8.4.2",
 		"vitest": "4.1.11",
-		"wrangler": "4.111.0",
 		"zod": "4.6.7"
 	}
 }

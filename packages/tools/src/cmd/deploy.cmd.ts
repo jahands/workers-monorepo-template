@@ -70,7 +70,33 @@ const deployWranglerCmd = Command.make(
 	})
 ).pipe(Command.withDescription('Deploy a Workers project with Wrangler'))
 
+const deployCfCmd = Command.make(
+	'cf',
+	{},
+	Effect.fnUntraced(function* () {
+		const pkgJson = yield* readPackageJson().pipe(
+			Effect.mapError((cause) => new CliUserError({ message: cause.message }))
+		)
+		const gitShaRes = yield* execCapture('git', ['log', '-1', '--pretty=format:%h'])
+		const release = `${pkgJson.version ?? '0.0.0'}-${gitShaRes.stdout.trim()}`
+
+		yield* Effect.retry(
+			timed(
+				'cf deploy',
+				execInherit('cf', ['deploy'], {
+					verbose: true,
+					env: {
+						RELEASE: release,
+						ENVIRONMENT: 'production',
+					},
+				})
+			),
+			Schedule.spaced(Duration.seconds(1)).pipe(Schedule.while(({ attempt }) => attempt <= 2))
+		)
+	})
+).pipe(Command.withDescription('Deploy a Workers project with the cf CLI'))
+
 export const deployCmd = Command.make('deploy').pipe(
 	Command.withDescription('Deploy Workers projects'),
-	Command.withSubcommands([deployWranglerCmd])
+	Command.withSubcommands([deployCfCmd, deployWranglerCmd])
 )

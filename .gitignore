@@ -1,6 +1,7 @@
 # See https://help.github.com/articles/ignoring-files/ for more about ignoring files.
-# Wrangler
-.wrangler
+# Cloudflare / Wrangler
+.wrangler/
+.cloudflare/
 .dev.vars
 
 # Astro generated types
@@ -36,6 +37,9 @@ coverage
 
 # Build Outputs
 .next/
+.nitro/
+.output/
+.tanstack/
 out/
 dist
 

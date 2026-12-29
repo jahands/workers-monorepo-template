@@ -37,7 +37,20 @@
 			"dependsOn": ["build", "topo"],
 			"env": ["CLOUDFLARE_ACCOUNT_ID", "CLOUDFLARE_API_TOKEN"],
 			"inputs": ["$TURBO_DEFAULT$", "!**/*.{spec,test}.{ts,tsx}"],
-			"outputLogs": "new-only"
+			"outputLogs": "new-only",
+			"outputs": ["dist/**", ".cloudflare/output/**"]
+		},
+		"build:cf": {
+			"dependsOn": ["build", "topo"],
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.{spec,test}.{ts,tsx}"],
+			"outputLogs": "new-only",
+			"outputs": [".cloudflare/output/**"]
+		},
+		"build:cf-types": {
+			"dependsOn": ["topo"],
+			"inputs": ["$TURBO_DEFAULT$", "!**/*.{spec,test}.{ts,tsx}"],
+			"outputLogs": "new-only",
+			"outputs": [".cloudflare/types/**"]
 		},
 		"build:wrangler": {
 			"dependsOn": ["build", "topo"],
@@ -49,11 +62,11 @@
 			"outputLogs": "new-only"
 		},
 		"test": {
-			"dependsOn": ["build", "topo"],
+			"dependsOn": ["build", "build:cf-types", "topo"],
 			"outputLogs": "new-only"
 		},
 		"@repo/tools#test": {
-			"dependsOn": ["build", "topo"],
+			"dependsOn": ["build", "build:cf-types", "topo"],
 			"inputs": [
 				"$TURBO_DEFAULT$",
 				"$TURBO_ROOT$/**/package.json",
@@ -85,11 +98,11 @@
 			"outputLogs": "new-only"
 		},
 		"check:types": {
-			"dependsOn": ["build", "topo"],
+			"dependsOn": ["build", "build:cf-types", "topo"],
 			"outputLogs": "new-only"
 		},
 		"check:lint": {
-			"dependsOn": ["build", "topo"],
+			"dependsOn": ["build", "build:cf-types", "topo"],
 			"outputLogs": "new-only"
 		},
 		"check:workers-types": {
@@ -97,7 +110,7 @@
 			"outputLogs": "new-only"
 		},
 		"//#check:lint:all": {
-			"dependsOn": ["@repo/workspace-dependencies#build"],
+			"dependsOn": ["@repo/workspace-dependencies#build", "example-worker-echoback#build:cf-types"],
 			"outputLogs": "new-only"
 		},
 		"//#check:format": {
