@@ -1,182 +1,259 @@
-import { Command } from '@commander-js/extra-typings'
-import { validateArg } from '@jahands/cli-tools/args'
-import * as esbuild from 'esbuild'
-import pMap from 'p-map'
-import { match } from 'ts-pattern'
-import { z } from 'zod'
+import * as Argument from 'effect/cli/Argument'
+import * as Command from 'effect/cli/Command'
+import * as Flag from 'effect/cli/Flag'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Match from 'effect/Match'
+import * as Option from 'effect/Option'
+import * as Path from 'effect/Path'
+import * as Schema from 'effect/Schema'
 
-import { isCI } from '../environment'
-import { timeFn } from '../time'
-import { TSHelpers } from '../tsconfig'
+import { CliUserError } from '../core/cli-error'
+import { isCI } from '../core/environment'
+import { execInherit } from '../core/exec'
+import { globFiles } from '../core/fs-helpers'
+import { timed } from '../core/time'
+import { TSHelpers } from '../core/tsconfig'
 
-import type { CompilerOptions as TSCompilerOptions } from 'typescript'
+import type * as esbuild from 'esbuild'
+import type { TSCompilerOptions } from '../core/tsconfig'
 
-export const buildCmd = new Command('build').description('Scripts to build things')
+const SourcemapSchema = Schema.Union([
+	Schema.Literals(['both', 'linked', 'inline', 'external']),
+	Schema.Boolean,
+])
 
-type Format = z.infer<typeof Format>
-const Format = z.enum(['esm', 'cjs'])
+function parseSourcemap(
+	raw: string
+): 'both' | 'linked' | 'inline' | 'external' | boolean | undefined {
+	if (raw === 'both' || raw === 'linked' || raw === 'inline' || raw === 'external') {
+		return raw
+	}
+	if (raw === 'true' || raw === '1') return true
+	if (raw === 'false' || raw === '0') return false
+	return undefined
+}
 
-buildCmd
-	.command('wrangler')
-	.description('Build a Workers project with Wrangler')
-	.option(
-		'--no-output',
-		`Don't output to ./dist directory (useful for frameworks with their own build.) `
-	)
-	.option(
-		'--no-minify',
-		`Don't use --minify flag (useful for frameworks that already minify the output))`
-	)
-	.option('-c, --config <path>', 'Use specified wrangler config')
-	.action(async ({ output, minify, config: wranglerConfigPath }) => {
-		const cmd: string[] = ['wrangler', 'deploy', '--dry-run']
+const buildWranglerCmd = Command.make(
+	'wrangler',
+	{
+		output: Flag.Boolean('output').pipe(
+			Flag.withDescription(
+				'Output to ./dist directory (pass --no-output for frameworks with their own build)'
+			),
+			Flag.withDefault(true)
+		),
+		minify: Flag.Boolean('minify').pipe(
+			Flag.withDescription(
+				'Use --minify flag (pass --no-minify for frameworks that already minify the output)'
+			),
+			Flag.withDefault(true)
+		),
+		config: Flag.String('config').pipe(
+			Flag.withAlias('c'),
+			Flag.withDescription('Use specified wrangler config'),
+			Flag.optional
+		),
+	},
+	Effect.fnUntraced(function* ({ output, minify, config }) {
+		const args: string[] = ['deploy', '--dry-run']
+		if (Option.isSome(config)) args.push('--config', config.value)
+		if (minify) args.push('--minify')
+		if (output) args.push('--outdir', './dist')
 
-		if (wranglerConfigPath) {
-			cmd.push('--config', wranglerConfigPath)
-		}
-
-		if (minify) {
-			cmd.push('--minify')
-		}
-		if (output) {
-			cmd.push('--outdir', './dist')
-		}
-
-		const env: Record<string, string | undefined> = { ...process.env }
-		// always force color outside CI (although CI
-		// technically forces color anyway)
-		if (!isCI()) {
-			env.FORCE_COLOR = '1'
-		}
-
-		await timeFn(
+		yield* timed(
 			'wrangler build',
-			() =>
-				$({
-					verbose: true,
-					env,
-				})`${cmd}`
-		)()
+			execInherit('wrangler', args, {
+				verbose: true,
+				env: (yield* isCI) ? undefined : { FORCE_COLOR: '1' },
+			})
+		)
 	})
+).pipe(Command.withDescription('Build a Workers project with Wrangler'))
 
-buildCmd
-	.command('tsc')
-	.description('Build a library with tsc')
-	.argument('<entrypoint...>', 'Entrypoint(s) for the program')
-	.option('-r, --root-dir <string>', 'Root dir for tsc to use (overrides tsconfig.json)')
-	.action(async (entrypoints, { rootDir }) => {
-		const tsHelpers = await new TSHelpers().init()
-		await $`rm -rf ./dist`
+const buildTscCmd = Command.make(
+	'tsc',
+	{
+		entrypoints: Argument.String('entrypoint').pipe(
+			Argument.withDescription('Entrypoint(s) for the program'),
+			Argument.variadic({ min: 1 })
+		),
+		rootDir: Flag.String('root-dir').pipe(
+			Flag.withAlias('r'),
+			Flag.withDescription('Root dir for tsc to use (overrides tsconfig.json)'),
+			Flag.optional
+		),
+	},
+	Effect.fnUntraced(function* ({ entrypoints, rootDir }) {
+		const fs = yield* FileSystem.FileSystem
+		const tsHelpers = yield* Effect.tryPromise({
+			try: () => new TSHelpers().init(),
+			catch: (cause) =>
+				new CliUserError({ message: `Failed to load typescript: ${String(cause)}` }),
+		})
+		yield* fs
+			.remove('./dist', { recursive: true, force: true })
+			.pipe(Effect.mapError((cause) => new CliUserError({ message: cause.message })))
 
 		const tsOptions: TSCompilerOptions = {
 			...tsHelpers.getTSConfig(),
-			...(rootDir !== undefined && { rootDir }),
+			...(Option.isSome(rootDir) ? { rootDir: rootDir.value } : {}),
 		}
-
-		tsHelpers.ts.createProgram(entrypoints, tsOptions).emit()
+		tsHelpers.ts.createProgram([...entrypoints], tsOptions).emit()
 	})
+).pipe(Command.withDescription('Build a library with tsc'))
 
-buildCmd
-	.command('bundle-lib')
-	.alias('lib')
-	.description('Bundle library with esbuild')
-
-	.argument('<entrypoints...>', 'Entrypoint(s) of the app. e.g. src/index.ts')
-	.option('-d, --root-dir <string>', 'Root directory to look for entrypoints')
-	.option('-f, --format <format...>', 'Formats to use (options: esm, cjs)', ['esm'])
-	.option('--no-minify', `Don't minify output`)
-	.option(
-		'--sourcemap <string>',
-		`Include sourcemaps in the output. (options: both, linked, inline, external, true, false)`,
-		validateArg(z.union([z.enum(['both', 'linked', 'inline', 'external']), z.coerce.boolean()])),
-		'both'
-	)
-	.option(
-		'--platform <string>',
-		'Optional platform to target. (options: cloudflare_workers,browser, node, neutral)',
-		validateArg(z.enum(['cloudflare_workers', 'browser', 'node', 'neutral'])),
-		'cloudflare_workers'
-	)
-	.option('--no-types', `Don't include .d.ts types in output (usually not recommended)`)
-
-	.action(
-		async (entryPoints, { format: moduleFormats, platform, rootDir, minify, sourcemap, types }) => {
-			entryPoints = z
-				.string()
-				.array()
-				.min(1)
-				.decode(entryPoints)
-				.map((d) => path.join(rootDir ?? '.', d))
-
-			const formats = Format.array().parse(moduleFormats)
-
-			await fs.rm('./dist/', { force: true, recursive: true })
-
-			const maybeOutputTypes = types
-				? $({
-						stdio: 'inherit',
-					})`runx build bundle-lib-build-types ${entryPoints}`
-				: undefined
-
-			await Promise.all([
-				maybeOutputTypes,
-				...formats.map(async (outFormat) => {
-					type Config = {
-						format: Format
-						outExt: string
-					}
-
-					const { format, outExt } = match<'esm' | 'cjs', Config>(outFormat)
-						.with('esm', () => ({
-							format: 'esm',
-							outExt: '.mjs',
-						}))
-						.with('cjs', () => ({
-							format: 'cjs',
-							outExt: '.cjs',
-						}))
-						.exhaustive()
-
-					const external: string[] = []
-					if (platform === 'cloudflare_workers') {
-						external.push('node:events', 'node:async_hooks', 'node:buffer', 'cloudflare:test')
-					}
-
-					const opts: esbuild.BuildOptions = {
-						entryPoints,
-						outdir: './dist/',
-						logLevel: 'warning',
-						outExtension: {
-							'.js': outExt,
-						},
-						target: 'es2022',
-						bundle: true,
-						minify,
-						format,
-						sourcemap,
-						treeShaking: true,
-						external,
-					}
-
-					if (platform !== 'cloudflare_workers') {
-						opts.platform = platform
-					}
-
-					await esbuild.build(opts)
-				}),
-			])
+const buildBundleLibCmd = Command.make(
+	'bundle-lib',
+	{
+		entrypoints: Argument.String('entrypoints').pipe(
+			Argument.withDescription('Entrypoint(s) of the app. e.g. src/index.ts'),
+			Argument.variadic({ min: 1 })
+		),
+		rootDir: Flag.String('root-dir').pipe(
+			Flag.withAlias('d'),
+			Flag.withDescription('Root directory to look for entrypoints'),
+			Flag.optional
+		),
+		format: Flag.Literals('format', ['esm', 'cjs']).pipe(
+			Flag.withAlias('f'),
+			Flag.withDescription('Formats to use (options: esm, cjs)'),
+			Flag.atLeast(0)
+		),
+		ext: Flag.String('ext').pipe(
+			Flag.withDescription('Override output extension'),
+			Flag.map((s) => (s.startsWith('.') ? s : `.${s}`)),
+			Flag.optional
+		),
+		minify: Flag.Boolean('minify').pipe(
+			Flag.withDescription('Minify output (pass --no-minify to disable)'),
+			Flag.withDefault(true)
+		),
+		sourcemap: Flag.String('sourcemap').pipe(
+			Flag.withDescription('Include sourcemaps in the output'),
+			Flag.withDefault('both')
+		),
+		platform: Flag.Literals('platform', ['cloudflare_workers', 'browser', 'node', 'neutral']).pipe(
+			Flag.withDescription(
+				'Optional platform to target (options: cloudflare_workers, browser, node, neutral)'
+			),
+			Flag.withDefault('cloudflare_workers')
+		),
+		types: Flag.Boolean('types').pipe(
+			Flag.withDescription('Include .d.ts types in output (pass --no-types to disable)'),
+			Flag.withDefault(true)
+		),
+		external: Flag.String('external').pipe(
+			Flag.withDescription('Packages to mark as external'),
+			Flag.atLeast(0)
+		),
+	},
+	Effect.fnUntraced(function* ({
+		entrypoints,
+		rootDir,
+		format: rawFormats,
+		ext,
+		minify,
+		sourcemap: rawSourcemap,
+		platform,
+		types,
+		external,
+	}) {
+		const fs = yield* FileSystem.FileSystem
+		const path = yield* Path.Path
+		const parsedSourcemap = parseSourcemap(rawSourcemap)
+		if (parsedSourcemap === undefined) {
+			return yield* new CliUserError({
+				message: `Invalid --sourcemap value "${rawSourcemap}" (expected both, linked, inline, external, true, or false)`,
+			})
 		}
-	)
+		const sourcemap = yield* Schema.decodeEffect(SourcemapSchema)(parsedSourcemap).pipe(
+			Effect.mapError((cause) => new CliUserError({ message: String(cause) }))
+		)
 
-buildCmd
-	.command('bundle-lib-build-types')
-	.description('Separate command to build types (so that we can run them concurrently)')
-	.argument('<entrypoints...>', 'Entrypoint(s) of the app. e.g. src/index.ts')
-	.action(async (entryPoints) => {
-		const tsHelpers = await new TSHelpers().init()
-		const { ts } = tsHelpers
-		z.string().array().min(1).decode(entryPoints)
+		const entryPoints = entrypoints.map((d) =>
+			path.join(
+				Option.getOrElse(rootDir, () => '.'),
+				d
+			)
+		)
+		const formats = rawFormats.length > 0 ? rawFormats : (['esm'] as const)
 
+		yield* fs
+			.remove('./dist/', { force: true, recursive: true })
+			.pipe(Effect.mapError((cause) => new CliUserError({ message: cause.message })))
+
+		const esbuildMod = yield* Effect.tryPromise({
+			try: () => import('esbuild'),
+			catch: (cause) => new CliUserError({ message: `Failed to load esbuild: ${String(cause)}` }),
+		})
+
+		const externals =
+			platform === 'cloudflare_workers'
+				? [...external, 'node:events', 'node:async_hooks', 'node:buffer', 'cloudflare:test']
+				: [...external]
+
+		const buildFormats = Effect.forEach(
+			formats,
+			(outFormat) => {
+				const { format, outExt } = Match.value(outFormat).pipe(
+					Match.when('esm', () => ({
+						format: 'esm' as const,
+						outExt: Option.getOrElse(ext, () => '.mjs'),
+					})),
+					Match.when('cjs', () => ({
+						format: 'cjs' as const,
+						outExt: Option.getOrElse(ext, () => '.cjs'),
+					})),
+					Match.exhaustive
+				)
+
+				const opts: esbuild.BuildOptions = {
+					entryPoints,
+					outdir: './dist/',
+					logLevel: 'warning',
+					outExtension: { '.js': outExt },
+					target: 'es2022',
+					bundle: true,
+					minify,
+					format,
+					sourcemap,
+					treeShaking: true,
+					external: externals,
+					...(platform !== 'cloudflare_workers' ? { platform } : {}),
+				}
+
+				return Effect.tryPromise({
+					try: () => esbuildMod.build(opts),
+					catch: (cause) =>
+						new CliUserError({ message: cause instanceof Error ? cause.message : String(cause) }),
+				})
+			},
+			{ concurrency: 'unbounded' }
+		)
+
+		const buildTypes = types
+			? execInherit('runx', ['build', 'bundle-lib-build-types', ...entryPoints])
+			: Effect.void
+
+		yield* Effect.all([buildTypes, buildFormats], { concurrency: 2 })
+	})
+).pipe(Command.withAlias('lib'), Command.withDescription('Bundle library with esbuild'))
+
+const buildBundleLibTypesCmd = Command.make(
+	'bundle-lib-build-types',
+	{
+		entrypoints: Argument.String('entrypoints').pipe(
+			Argument.withDescription('Entrypoint(s) of the app. e.g. src/index.ts'),
+			Argument.variadic({ min: 1 })
+		),
+	},
+	Effect.fnUntraced(function* ({ entrypoints }) {
+		const tsHelpers = yield* Effect.tryPromise({
+			try: () => new TSHelpers().init(),
+			catch: (cause) =>
+				new CliUserError({ message: `Failed to load typescript: ${String(cause)}` }),
+		})
 		const tsCompOpts = {
 			...tsHelpers.getTSConfig(),
 			declaration: true,
@@ -186,75 +263,107 @@ buildCmd
 			outDir: './dist/',
 		} satisfies TSCompilerOptions
 
-		const program = ts.createProgram(entryPoints, tsCompOpts)
-		program.emit()
+		tsHelpers.ts.createProgram([...entrypoints], tsCompOpts).emit()
 	})
+).pipe(
+	Command.withDescription('Separate command to build types (so that we can run them concurrently)')
+)
 
-buildCmd
-	.command('bun')
-	.description('Bundle with Bun')
+const buildBunCmd = Command.make(
+	'bun',
+	{
+		entrypoints: Argument.String('entrypoints').pipe(
+			Argument.withDescription('Entrypoint(s) of the app. e.g. src/index.ts'),
+			Argument.variadic({ min: 1 })
+		),
+		format: Flag.Literals('format', ['esm', 'cjs']).pipe(
+			Flag.withAlias('f'),
+			Flag.withDescription('Formats to use (options: esm, cjs)'),
+			Flag.atLeast(0)
+		),
+		minify: Flag.Boolean('minify').pipe(
+			Flag.withDescription('Minify output (pass --no-minify to disable)'),
+			Flag.withDefault(true)
+		),
+		sourcemap: Flag.Boolean('sourcemap').pipe(
+			Flag.withDescription('Include sourcemaps (pass --no-sourcemap to disable)'),
+			Flag.withDefault(true)
+		),
+	},
+	Effect.fnUntraced(function* ({ entrypoints, format: rawFormats, minify, sourcemap }) {
+		const fs = yield* FileSystem.FileSystem
+		yield* fs
+			.remove('./dist/', { force: true, recursive: true })
+			.pipe(Effect.mapError((cause) => new CliUserError({ message: cause.message })))
 
-	.argument('<entrypoints...>', 'Entrypoint(s) of the app. e.g. src/index.ts')
-	.option('-f, --format <format...>', 'Formats to use (options: esm, cjs)', ['esm'])
-	.option('--no-minify', `Don't minify output`)
-	.option('--no-sourcemap', `Don't include sourcemaps`)
+		const formats = rawFormats.length > 0 ? rawFormats : (['esm'] as const)
 
-	.action(async (entryPoints, { format, minify, sourcemap }) => {
-		await fs.rm('./dist/', { force: true, recursive: true })
+		const buildFormats = Effect.forEach(
+			formats,
+			(fmt) =>
+				Effect.gen(function* () {
+					const distDir = `./dist/${fmt}`
+					yield* Effect.tryPromise({
+						try: () =>
+							Bun.build({
+								entrypoints: [...entrypoints],
+								outdir: distDir,
+								target: 'node',
+								minify,
+								format: fmt,
+							}),
+						catch: (cause) =>
+							new CliUserError({ message: cause instanceof Error ? cause.message : String(cause) }),
+					})
 
-		const formats = await z
-			.array(Format)
-			.parseAsync(format)
-			.catch((e) => {
-				throw new Error(`Invalid format: ${z.prettifyError(e)}`)
-			})
+					const outExt = fmt === 'esm' ? '.mjs' : '.cjs'
+					const jsFiles = yield* globFiles(`${distDir}/**/*.js`).pipe(
+						Effect.mapError((cause) => new CliUserError({ message: cause.message }))
+					)
+					yield* Effect.forEach(jsFiles, (file) => fs.rename(file, file.replace(/\.js$/, outExt)), {
+						concurrency: 16,
+					}).pipe(Effect.mapError((cause) => new CliUserError({ message: cause.message })))
+				}),
+			{ concurrency: 'unbounded' }
+		)
 
-		await Promise.all([
-			$({
-				stdio: 'inherit',
-			})`runx build bundle-lib-build-types ${entryPoints}`,
+		yield* Effect.all(
+			[execInherit('runx', ['build', 'bundle-lib-build-types', ...entrypoints]), buildFormats],
+			{ concurrency: 2 }
+		)
 
-			...formats.map(async (fmt) => {
-				const distDir = `./dist/${fmt}`
-
-				await Bun.build({
-					entrypoints: entryPoints,
-					outdir: distDir,
-					target: 'node',
-					minify,
-					format: fmt,
-				})
-
-				const outExt = match(fmt)
-					.with('esm', () => '.mjs')
-					.with('cjs', () => '.cjs')
-					.exhaustive()
-
-				// change output files to mjs/cjs
-				await pMap(await glob(`${distDir}/**/*.js`), async (file) => {
-					await fs.rename(file, file.replace(/\.js$/, outExt))
-				})
-			}),
-		])
-
-		const cleanupSourcemaps = async () => {
-			if (sourcemap === false) {
-				const files = await glob('dist/**/*.map')
-				await Promise.all(files.map((file) => fs.rm(file)))
+		const cleanupSourcemaps = Effect.gen(function* () {
+			if (!sourcemap) {
+				const files = yield* globFiles('dist/**/*.map')
+				yield* Effect.forEach(files, (file) => fs.remove(file), { concurrency: 16 })
 			}
-		}
+		}).pipe(Effect.mapError((cause) => new CliUserError({ message: cause.message })))
 
-		// executables don't need declaration files
-		const cleanupBin = async () => {
-			const files = await glob('dist/bin/*.d.ts')
-			await Promise.all(files.map((file) => fs.rm(file)))
-		}
+		const cleanupBin = Effect.gen(function* () {
+			const files = yield* globFiles('dist/bin/*.d.ts')
+			yield* Effect.forEach(files, (file) => fs.remove(file), { concurrency: 16 })
+		}).pipe(Effect.mapError((cause) => new CliUserError({ message: cause.message })))
 
-		await Promise.all([cleanupSourcemaps(), cleanupBin()])
+		yield* Effect.all([cleanupSourcemaps, cleanupBin], { concurrency: 2 })
 
-		// check if bin is empty
-		const files = await glob('dist/bin/*')
-		if (files.length === 0) {
-			await fs.rm('dist/bin', { recursive: true })
+		const binFiles = yield* globFiles('dist/bin/*').pipe(
+			Effect.mapError((cause) => new CliUserError({ message: cause.message }))
+		)
+		if (binFiles.length === 0) {
+			yield* fs
+				.remove('dist/bin', { recursive: true, force: true })
+				.pipe(Effect.mapError((cause) => new CliUserError({ message: cause.message })))
 		}
 	})
+).pipe(Command.withDescription('Bundle with Bun'))
+
+export const buildCmd = Command.make('build').pipe(
+	Command.withDescription('Build Workers and packages'),
+	Command.withSubcommands([
+		buildWranglerCmd,
+		buildTscCmd,
+		buildBundleLibCmd,
+		buildBundleLibTypesCmd,
+		buildBunCmd,
+	])
+)

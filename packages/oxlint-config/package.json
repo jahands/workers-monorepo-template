@@ -17,18 +17,19 @@
 	"dependencies": {
 		"@oxlint/plugins": "1.99.0",
 		"@repo/tools": "workspace:*",
+		"effect": "4.2.2",
 		"empathic": "2.0.0",
 		"oxlint": "1.99.0",
 		"oxlint-plugin-go-internal": "0.2.0",
 		"oxlint-tsgolint": "7.1.2000",
-		"ts-pattern": "5.9.0",
-		"zod": "4.6.7"
+		"ts-pattern": "5.9.0"
 	},
 	"devDependencies": {
 		"@repo/typescript-config": "workspace:*",
 		"@types/node": "25.6.0",
 		"p-map": "7.0.8",
 		"vitest": "4.1.11",
+		"zod": "4.6.7",
 		"zx": "8.8.5"
 	}
 }

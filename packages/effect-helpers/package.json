@@ -1,0 +1,27 @@
+{
+	"name": "@repo/effect-helpers",
+	"version": "0.1.0",
+	"private": true,
+	"type": "module",
+	"sideEffects": false,
+	"main": "src/effect-helpers.pkg.ts",
+	"exports": {
+		".": "./src/effect-helpers.pkg.ts"
+	},
+	"scripts": {
+		"check:lint": "run-oxlint",
+		"check:types": "run-tsc",
+		"test": "run-vitest"
+	},
+	"dependencies": {
+		"effect": "4.2.2",
+		"ulidx": "2.4.1"
+	},
+	"devDependencies": {
+		"@cloudflare/workers-types": "5.20261223.1",
+		"@effect/vitest": "4.2.2",
+		"@repo/tools": "workspace:*",
+		"@repo/typescript-config": "workspace:*",
+		"vitest": "4.1.11"
+	}
+}

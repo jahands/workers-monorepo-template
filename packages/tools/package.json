@@ -8,10 +8,11 @@
 	"type": "module",
 	"sideEffects": false,
 	"exports": {
-		"./path": "./src/path.ts",
-		"./environment": "./src/environment.ts",
+		"./path": "./src/core/repo-paths.ts",
+		"./environment": "./src/core/environment.ts",
 		"./workspace": "./src/workspace/workspace.ts",
-		"./package": "./src/workspace/package-json.ts"
+		"./package": "./src/workspace/package-json.ts",
+		"./package/schema": "./src/workspace/package-json.schema.ts"
 	},
 	"scripts": {
 		"check:lint": "run-oxlint",
@@ -19,26 +20,22 @@
 		"test": "run-vitest"
 	},
 	"dependencies": {
-		"@commander-js/extra-typings": "14.0.0",
-		"@jahands/cli-tools": "0.11.4",
-		"@types/fs-extra": "11.0.4",
+		"@effect/language-service": "0.87.5",
+		"@effect/platform-bun": "4.2.2",
+		"@effect/tsgo": "0.80.0",
 		"@types/node": "25.6.0",
-		"@typescript/native-preview": "7.0.0-dev.20260707.2",
 		"cli-table3": "0.6.5",
-		"commander": "14.0.3",
-		"empathic": "2.0.0",
+		"effect": "4.2.2",
 		"esbuild": "0.28.2",
-		"memoize-one": "6.0.0",
-		"p-map": "7.0.8",
+		"semver": "7.7.4",
 		"smol-toml": "1.6.0",
-		"ts-pattern": "5.9.0",
-		"tsx": "4.21.0",
-		"yaml": "2.8.3",
-		"zod": "4.6.7",
-		"zx": "8.8.5"
+		"typescript": "6.0.2",
+		"yaml": "2.8.3"
 	},
 	"devDependencies": {
+		"@effect/vitest": "4.2.2",
 		"@types/bun": "1.4.2",
+		"@types/semver": "7.7.1",
 		"vitest": "4.1.11"
 	}
 }

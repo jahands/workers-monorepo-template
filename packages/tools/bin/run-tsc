@@ -17,5 +17,5 @@ script_dir="$(cd -P -- "$(dirname -- "$script_path")" && pwd)"
 if [[ -n "${DISABLE_TSGO:-}" ]]; then
 	exec tsc --noEmit -p "${1:-tsconfig.json}"
 else
-	exec "$script_dir/../node_modules/.bin/tsgo" --noEmit -p "${1:-tsconfig.json}"
+	exec "$script_dir/../node_modules/.bin/effect-tsgo" tsc --noEmit -p "${1:-tsconfig.json}"
 fi

@@ -1,22 +1,20 @@
-import { Command } from '@commander-js/extra-typings'
+import * as Command from 'effect/cli/Command'
+import * as Effect from 'effect/Effect'
 
-import type { Options as ZXOptions } from 'zx'
+import { execInherit } from '../core/exec'
 
-export const ciCmd = new Command('ci').description('Scripts used in CI')
-
-function opts(): Partial<ZXOptions> {
-	return {
-		verbose: true,
-		env: {
-			FORCE_COLOR: '1',
-			...process.env,
-		},
-	}
-}
-
-ciCmd
-	.command('check')
-	.description('Run CI checks')
-	.action(async () => {
-		await $(opts())`bun turbo check:ci`
+const ciCheckCmd = Command.make(
+	'check',
+	{},
+	Effect.fnUntraced(function* () {
+		yield* execInherit('bun', ['turbo', 'check:ci'], {
+			verbose: true,
+			env: { FORCE_COLOR: '1' },
+		})
 	})
+).pipe(Command.withDescription('Run CI checks'))
+
+export const ciCmd = Command.make('ci').pipe(
+	Command.withDescription('Scripts used in CI'),
+	Command.withSubcommands([ciCheckCmd])
+)

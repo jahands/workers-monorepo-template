@@ -1,71 +1,76 @@
-import { Command } from '@commander-js/extra-typings'
+import * as Command from 'effect/cli/Command'
+import * as Flag from 'effect/cli/Flag'
+import * as Duration from 'effect/Duration'
+import * as Effect from 'effect/Effect'
+import * as FileSystem from 'effect/FileSystem'
+import * as Option from 'effect/Option'
+import * as Schedule from 'effect/Schedule'
 
-import { timeFn } from '../time'
-import { getPackageJson } from '../workspace/package-json'
+import { CliUserError } from '../core/cli-error'
+import { execCapture, execInherit } from '../core/exec'
+import { timed } from '../core/time'
+import { readPackageJson } from '../workspace/package-json'
 
-import type { Options as ZXOptions } from 'zx'
-
-export const deployCmd = new Command('deploy').description('Deploy Workers projects')
-
-/** Default zx options */
-const opts = {
-	stdio: 'inherit',
-	verbose: true,
-} satisfies Partial<ZXOptions>
-
-deployCmd
-	.command('wrangler')
-	.description('Deploy a Workers project with Wrangler')
-	.option(
-		'--no-output',
-		`Don't output to ./dist directory (useful for frameworks with their own build)`
-	)
-	.option(
-		'--no-minify',
-		`Don't use --minify flag (useful for frameworks that already minify the output)`
-	)
-	.option(
-		'--no-sourcemaps',
-		`Don't upload sourcemaps (needed for some projects with too big of a sourcemap)`
-	)
-	.option('-c, --config <path>', 'Use specified wrangler config')
-	.action(async ({ output, minify, sourcemaps, config: wranglerConfigPath }) => {
-		const pkgJson = await getPackageJson()
-		const gitSha = (await $`git log -1 --pretty=format:%h`.quiet().text()).trim()
-		const release = `${pkgJson.version ?? '0.0.0'}-${gitSha}`
+const deployWranglerCmd = Command.make(
+	'wrangler',
+	{
+		output: Flag.Boolean('output').pipe(
+			Flag.withDescription(
+				'Output to ./dist directory (pass --no-output for frameworks with their own build)'
+			),
+			Flag.withDefault(true)
+		),
+		minify: Flag.Boolean('minify').pipe(
+			Flag.withDescription(
+				'Use --minify flag (pass --no-minify for frameworks that already minify the output)'
+			),
+			Flag.withDefault(true)
+		),
+		sourcemaps: Flag.Boolean('sourcemaps').pipe(
+			Flag.withDescription('Upload sourcemaps (pass --no-sourcemaps to disable)'),
+			Flag.withDefault(true)
+		),
+		config: Flag.String('config').pipe(
+			Flag.withAlias('c'),
+			Flag.withDescription('Use specified wrangler config'),
+			Flag.optional
+		),
+	},
+	Effect.fnUntraced(function* ({ output, minify, sourcemaps, config }) {
+		const fs = yield* FileSystem.FileSystem
+		const pkgJson = yield* readPackageJson().pipe(
+			Effect.mapError((cause) => new CliUserError({ message: cause.message }))
+		)
+		const gitShaRes = yield* execCapture('git', ['log', '-1', '--pretty=format:%h'])
+		const release = `${pkgJson.version ?? '0.0.0'}-${gitShaRes.stdout.trim()}`
 
 		if (output) {
-			await fs.remove('./dist')
+			yield* fs
+				.remove('./dist', { recursive: true, force: true })
+				.pipe(Effect.mapError((cause) => new CliUserError({ message: cause.message })))
 		}
 
-		const cmd: string[] = [
-			'wrangler',
+		const args: string[] = [
 			'deploy',
-
-			// overridden vars:
 			'--var',
 			`RELEASE:${release}`,
 			'--var',
 			'ENVIRONMENT:production',
 		]
 
-		if (wranglerConfigPath) {
-			cmd.push('--config', wranglerConfigPath)
-		}
+		if (Option.isSome(config)) args.push('--config', config.value)
+		if (minify) args.push('--minify')
+		if (output) args.push('--outdir', './dist')
+		if (sourcemaps) args.push('--upload-source-maps')
 
-		if (minify) {
-			cmd.push('--minify')
-		}
-		if (output) {
-			cmd.push('--outdir', './dist')
-		}
-		if (sourcemaps) {
-			cmd.push('--upload-source-maps')
-		}
-
-		await retry(
-			3,
-			'1s',
-			timeFn('wrangler deploy', () => $(opts)`${cmd}`)
+		yield* Effect.retry(
+			timed('wrangler deploy', execInherit('wrangler', args, { verbose: true })),
+			Schedule.spaced(Duration.seconds(1)).pipe(Schedule.while(({ attempt }) => attempt <= 2))
 		)
 	})
+).pipe(Command.withDescription('Deploy a Workers project with Wrangler'))
+
+export const deployCmd = Command.make('deploy').pipe(
+	Command.withDescription('Deploy Workers projects'),
+	Command.withSubcommands([deployWranglerCmd])
+)
