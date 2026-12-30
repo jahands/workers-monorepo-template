@@ -1,3 +1,5 @@
+import { routePath } from 'hono/route'
+
 import { redactUrl } from './url'
 
 import type { Context } from 'hono'
@@ -29,7 +31,7 @@ export function getRequestLogData<T extends HonoApp>(
 		url: redactedUrl.toString(),
 		method: c.req.method,
 		path: c.req.path,
-		routePath: c.req.routePath,
+		routePath: routePath(c),
 		searchParams: redactedUrl.searchParams.toString(),
 		headers: stringifyHeaders(c.req.raw.headers),
 		ip:
